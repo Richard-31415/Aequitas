@@ -6,12 +6,8 @@
 	<true/>
 	<key>UIFileSharingEnabled</key>
 	<true/>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Local network access for model inference services.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Aequitas records your voice locally to translate your narrative. No audio leaves this device.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Aequitas transcribes your voice locally for offline translation.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
