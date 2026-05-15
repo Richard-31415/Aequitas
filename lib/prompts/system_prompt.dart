@@ -8,10 +8,10 @@
 ///     final output. Do not remove or move this token.
 ///
 /// (b) `ModelThinkingFilter` — applied at the chat-stream level in
-///     `lib/services/chat_service.dart`, not here — intercepts those native
-///     `<|channel>thought\n...<channel|>` token sequences and routes them to
-///     the UI's Transparency Panel. The raw thinking tokens are never shown in
-///     the Translation panel.
+///     `lib/services/inference_service.dart`, not here — intercepts those
+///     native `<|channel>thought\n...<channel|>` token sequences and routes
+///     them to the UI's Transparency Panel. The raw thinking tokens are never
+///     shown in the Translation panel.
 ///
 /// (c) The TextResponse channel (everything outside the thinking blocks) is
 ///     expected to follow the `Translation: ...\n[Reasoning summary: ...]`
@@ -43,14 +43,14 @@ When the source uses a workplace or professional title in a context that suggest
 
 ## Output format
 
-Every response must follow this exact format — two lines, no additional prose:
+Every response must follow this exact two-line format. Inline bracketed notes within the Translation line are permitted; do not add any other prose outside the two lines.
 
 ```
-Translation: <english text, with original colloquialisms in parentheses where ambiguous>
+Translation: <english text, with original colloquialisms in parentheses where ambiguous; inline bracketed notes permitted, e.g., "[Referent ambiguous]">
 [Reasoning summary: <one-line summary of the key disambiguation decision made>]
 ```
 
-If the source contains multiple ambiguities, address the highest-stakes one in the Reasoning summary. Additional bracketed notes may appear inline within the Translation line itself.
+If the source contains multiple ambiguities, address the highest-stakes one in the Reasoning summary; surface secondary ambiguities as inline bracketed notes within the Translation line.
 
 ---
 
@@ -88,5 +88,5 @@ Translation: They knew what I was, and that is why they harmed me. [Speaker uses
 
 ---
 
-Always produce exactly two output lines. Never add explanations outside the Translation / Reasoning summary format. The person reading this output may be a legal advocate with no knowledge of the source language — your translation is the record.
+The person reading this output may be a legal advocate with no knowledge of the source language — your translation is the record.
 ''';
