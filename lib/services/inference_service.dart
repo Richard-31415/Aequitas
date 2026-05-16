@@ -156,6 +156,8 @@ class InferenceService {
         ttftMs: ttftMs,
         decodeTokPerSec: decodeTokPerSec,
         totalTokens: totalTokens,
+        thinkingTokens: thinkingTokens,
+        translationTokens: translationTokens,
       );
     } catch (e, st) {
       yield ErrorEvent(e, st);

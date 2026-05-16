@@ -57,17 +57,26 @@ class DoneEvent extends InferenceEvent {
   /// Total token events (thinking + translation) emitted during the run.
   final int totalTokens;
 
+  /// Number of [ThinkingEvent] tokens emitted during the run.
+  final int thinkingTokens;
+
+  /// Number of [TranslationEvent] tokens emitted during the run.
+  final int translationTokens;
+
   DoneEvent({
     required this.totalMs,
     this.ttftMs,
     this.decodeTokPerSec,
     required this.totalTokens,
+    required this.thinkingTokens,
+    required this.translationTokens,
   });
 
   @override
   String toString() =>
       'DoneEvent(totalMs=$totalMs, ttft=$ttftMs, '
-      '${decodeTokPerSec?.toStringAsFixed(1)} tok/s, tokens=$totalTokens)';
+      '${decodeTokPerSec?.toStringAsFixed(1)} tok/s, tokens=$totalTokens, '
+      'thinking=$thinkingTokens, translation=$translationTokens)';
 }
 
 /// Emitted instead of throwing when the inference pipeline encounters an error.
