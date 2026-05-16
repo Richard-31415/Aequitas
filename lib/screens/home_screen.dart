@@ -64,6 +64,10 @@ class _HomeScreenState extends State<HomeScreen> {
   StatsCardData _statsData = const StatsCardData();
   int? _rssIdleMb; // captured before inference starts
 
+  // Controller so we can programmatically collapse the settings tile once
+  // the model loads (initiallyExpanded only fires at widget creation).
+  final _settingsController = ExpansionTileController();
+
   @override
   void initState() {
     super.initState();
@@ -109,6 +113,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _modelStatus = 'Model ready. phys_footprint: $memMb MB';
         _rssIdleMb = memMb; // update idle baseline post-load
       });
+      // Collapse the settings tile now that the model is locked.
+      _settingsController.collapse();
     } catch (e) {
       if (!mounted) return;
       setState(() => _modelStatus = 'Download/load error: $e');
@@ -251,6 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // ---- Settings card (ExpansionTile keeps it tidy) ----
               Card(
                 child: ExpansionTile(
+                  controller: _settingsController,
                   initiallyExpanded: !_modelService.isReady,
                   title: Row(
                     children: [
