@@ -45,8 +45,18 @@ class _AirplaneBadgeState extends State<AirplaneBadge> {
     super.dispose();
   }
 
+  // Returns true (show green airplane) only when no actual network-capable
+  // interface is present. Bluetooth (e.g. AirPods) is deliberately excluded
+  // because it does not provide internet access — showing "online" while
+  // Bluetooth is active would mislead asylum advocates relying on offline mode.
   static bool _allDisconnected(List<ConnectivityResult> results) {
-    return results.every((r) => r == ConnectivityResult.none);
+    const onlineKinds = {
+      ConnectivityResult.wifi,
+      ConnectivityResult.mobile,
+      ConnectivityResult.ethernet,
+      ConnectivityResult.vpn,
+    };
+    return !results.any(onlineKinds.contains);
   }
 
   @override
