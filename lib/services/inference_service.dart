@@ -28,6 +28,10 @@ import 'model_service.dart';
 class InferenceService {
   final ModelService _modelService;
 
+  /// Guards against concurrent [run] invocations. A second call while one is
+  /// already in-flight yields an [ErrorEvent] immediately and returns.
+  bool _running = false;
+
   InferenceService(this._modelService);
 
   /// Runs one inference turn and returns a typed event stream.
@@ -48,9 +52,21 @@ class InferenceService {
     required ModelType modelType,
   }) {
     assert(
-      text != null || audioBytes != null,
-      'Provide either text or audioBytes.',
+      (text == null) != (audioBytes == null),
+      'Provide exactly one of text or audioBytes.',
     );
+
+    if (_running) {
+      // Surface the concurrency violation as a typed event rather than throwing,
+      // consistent with how other errors are delivered on this stream.
+      return Stream.value(
+        ErrorEvent(
+          StateError('InferenceService.run() called while already running.'),
+          StackTrace.current,
+        ),
+      );
+    }
+
     // Return a single-subscription stream backed by an async generator so that
     // errors mid-stream are delivered as ErrorEvents rather than propagated as
     // stream errors (which close the stream and make the onDone timing metrics
@@ -69,6 +85,7 @@ class InferenceService {
     required String systemPrompt,
     required ModelType modelType,
   }) async* {
+    _running = true;
     final runStart = DateTime.now();
     int? ttftMs;
     int thinkingTokens = 0;
@@ -142,6 +159,8 @@ class InferenceService {
       );
     } catch (e, st) {
       yield ErrorEvent(e, st);
+    } finally {
+      _running = false;
     }
   }
 }
