@@ -91,6 +91,15 @@ class InferenceService {
     int thinkingTokens = 0;
     int translationTokens = 0;
 
+    // Declared outside the try block so the `finally` can close it. Critical
+    // for batch usage (eval): without `chat.close()`, the underlying native
+    // litert_lm session is reused across every createChat() call, accumulating
+    // KV cache and engine state. After ~14 inferences the engine starts
+    // producing one token then immediately stopping; by ~30 inferences the
+    // process near-OOMs and HarfBuzz allocations crash. Closing the chat in
+    // `finally` releases the native session so the next call starts clean.
+    InferenceChat? chat;
+
     try {
       final model = await _modelService.getActiveModel();
 
@@ -99,7 +108,7 @@ class InferenceService {
       // Message.withAudio; should be false for text-only to avoid unnecessary
       // memory overhead.
       final hasAudio = audioBytes != null;
-      final chat = await model.createChat(
+      chat = await model.createChat(
         systemInstruction: systemPrompt.trim().isNotEmpty ? systemPrompt : null,
         supportAudio: hasAudio,
       );
@@ -162,6 +171,17 @@ class InferenceService {
     } catch (e, st) {
       yield ErrorEvent(e, st);
     } finally {
+      // Release the underlying native session. See the comment on `chat`
+      // declaration above for why this is non-optional in batch usage.
+      // Swallow close errors so they can't mask whatever error (if any)
+      // was already yielded as an ErrorEvent.
+      if (chat != null) {
+        try {
+          await chat.close();
+        } catch (_) {
+          // intentionally swallowed
+        }
+      }
       _running = false;
     }
   }
