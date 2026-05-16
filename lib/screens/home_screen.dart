@@ -169,19 +169,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   :final totalMs,
                   :final ttftMs,
                   :final decodeTokPerSec,
-                  :final totalTokens,
+                  :final thinkingTokens,
+                  :final translationTokens,
                 ):
                 // Parse final output now that stream is complete.
                 final parsed = parseTranslationOutput(_translationRaw);
                 final rssPeak = await _modelService.currentPhysFootprintMb();
                 if (!mounted) return;
 
-                // Count thinking vs. translation tokens from accumulated text
-                // lengths as a heuristic (DoneEvent only has totalTokens).
-                // Rough split: thinkingTokens ≈ totalTokens * thinking_chars /
-                // total_chars. For the stats card we just use what DoneEvent
-                // gives us for the total and leave the split to 0/total until
-                // InferenceService exposes it directly.
                 setState(() {
                   _generating = false;
                   _translationBody = parsed.translationText;
@@ -190,8 +185,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ttftMs: ttftMs,
                     totalMs: totalMs,
                     decodeTokPerSec: decodeTokPerSec,
-                    thinkingTokens: 0, // split not available from DoneEvent
-                    translationTokens: totalTokens,
+                    thinkingTokens: thinkingTokens,
+                    translationTokens: translationTokens,
                     rssIdleMb: _rssIdleMb,
                     rssPeakMb: rssPeak,
                   );
@@ -202,7 +197,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 setState(() {
                   _generating = false;
                   _modelStatus = 'Inference error: $error';
+                  _translationBody = '[Inference failed: $error]';
                 });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Inference error: $error'),
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                );
             }
           },
           cancelOnError: false,
