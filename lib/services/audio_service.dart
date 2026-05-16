@@ -39,11 +39,18 @@ class AudioService {
     if (_recording) return true;
     if (!await _recorder.hasPermission()) return false;
 
-    final dir = await getTemporaryDirectory();
-    final path = '${dir.path}/$_kFileName';
-    await _recorder.start(_kRecordConfig, path: path);
+    // Reserve the flag before any further awaits so that a concurrent call
+    // that passes the first guard above cannot also reach recorder.start().
     _recording = true;
-    return true;
+    try {
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/$_kFileName';
+      await _recorder.start(_kRecordConfig, path: path);
+      return true;
+    } catch (e) {
+      _recording = false;
+      rethrow;
+    }
   }
 
   /// Stops recording and returns the captured WAV bytes, or null if nothing
