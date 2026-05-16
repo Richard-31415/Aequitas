@@ -62,11 +62,17 @@ class ModelService {
   static const int _kMaxTokens = 1536;
 
   // MethodChannel mirroring ios/Runner/AppDelegate.swift.
-  static const _memChannel = MethodChannel('gemma4_demo/memory_stats');
+  static const _memChannel = MethodChannel('aequitas/memory_stats');
 
   bool _ready = false;
   ModelChoice? _currentChoice;
   String _statusText = 'Idle.';
+
+  /// When non-null, passes [enableSpeculativeDecoding] through to
+  /// [FlutterGemma.getActiveModel]. Null means use the library default.
+  /// Exposed for Block 1.3 to wire a UI toggle; until then, callers may set
+  /// this before calling [download].
+  bool? speculativeDecoding;
 
   bool get isReady => _ready;
   ModelChoice? get currentChoice => _currentChoice;
@@ -87,7 +93,10 @@ class ModelService {
 
     // Use a StreamController so the withProgress callback (which fires on the
     // download isolate) can enqueue into the stream consumed by the UI.
+    // The `cancelled` flag is set by onCancel so that if the listener
+    // unsubscribes mid-download we do not mutate state on an abandoned instance.
     late final StreamController<int> controller;
+    bool cancelled = false;
     controller = StreamController<int>(
       onListen: () async {
         try {
@@ -101,24 +110,34 @@ class ModelService {
                 token: const String.fromEnvironment('HUGGINGFACE_TOKEN'),
               )
               .withProgress((p) {
-                if (!controller.isClosed) controller.add(p);
+                if (!cancelled && !controller.isClosed) controller.add(p);
               })
               .install();
+
+          if (cancelled) {
+            if (!controller.isClosed) await controller.close();
+            return;
+          }
 
           _statusText = 'Loading model into memory…';
           if (!controller.isClosed) controller.add(100);
 
           await _loadModel(choice);
 
+          if (cancelled) return;
+
           _ready = true;
           _statusText = 'Model ready.';
-          await controller.close();
         } catch (e, st) {
           _ready = false;
           _statusText = 'Error: $e';
-          controller.addError(e, st);
-          await controller.close();
+          if (!controller.isClosed) controller.addError(e, st);
+        } finally {
+          if (!controller.isClosed) await controller.close();
         }
+      },
+      onCancel: () {
+        cancelled = true;
       },
     );
 
@@ -134,6 +153,7 @@ class ModelService {
       maxTokens: _kMaxTokens,
       preferredBackend: PreferredBackend.gpu,
       supportAudio: true,
+      enableSpeculativeDecoding: speculativeDecoding,
     );
   }
 
@@ -145,6 +165,7 @@ class ModelService {
       maxTokens: _kMaxTokens,
       preferredBackend: PreferredBackend.gpu,
       supportAudio: true,
+      enableSpeculativeDecoding: speculativeDecoding,
     );
   }
 
