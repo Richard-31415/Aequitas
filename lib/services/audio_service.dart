@@ -25,8 +25,13 @@ class AudioService {
 
   final AudioRecorder _recorder = AudioRecorder();
   bool _recording = false;
+  final Stopwatch _stopwatch = Stopwatch();
 
   bool get isRecording => _recording;
+
+  /// Elapsed wall-clock duration since [startRecording] was last called.
+  /// Returns [Duration.zero] when not recording.
+  Duration get elapsed => _recording ? _stopwatch.elapsed : Duration.zero;
 
   /// Requests microphone permission. Returns true if granted.
   Future<bool> requestPermission() => _recorder.hasPermission();
@@ -42,6 +47,9 @@ class AudioService {
     // Reserve the flag before any further awaits so that a concurrent call
     // that passes the first guard above cannot also reach recorder.start().
     _recording = true;
+    _stopwatch
+      ..reset()
+      ..start();
     try {
       final dir = await getTemporaryDirectory();
       final path = '${dir.path}/$_kFileName';
@@ -59,6 +67,7 @@ class AudioService {
     if (!_recording) return null;
     final path = await _recorder.stop();
     _recording = false;
+    _stopwatch.stop();
     if (path == null) return null;
     final file = File(path);
     if (!await file.exists()) return null;
