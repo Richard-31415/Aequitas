@@ -92,13 +92,13 @@ class InferenceService {
           Message.withAudio(
             text:
                 'Listen to the audio and translate it following the system instruction.',
-            audioBytes: audioBytes!,
+            audioBytes: audioBytes,
             isUser: true,
           ),
         );
       } else {
         await chat.addQueryChunk(
-          Message.text(text: text!, isUser: true),
+          Message.text(text: text ?? '', isUser: true),
         );
       }
 
@@ -128,7 +128,8 @@ class InferenceService {
       // Stream completed successfully — emit timing summary.
       final totalMs = DateTime.now().difference(runStart).inMilliseconds;
       final totalTokens = thinkingTokens + translationTokens;
-      final decodeMs = (ttftMs == null) ? totalMs : (totalMs - ttftMs!);
+      final ttft = ttftMs;
+      final decodeMs = (ttft == null) ? totalMs : (totalMs - ttft);
       final decodeTokPerSec = (decodeMs > 0 && totalTokens > 1)
           ? ((totalTokens - 1) / (decodeMs / 1000.0))
           : null;

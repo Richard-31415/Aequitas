@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_gemma/flutter_gemma.dart';
@@ -45,15 +46,15 @@ const kAvailableModels = <ModelChoice>[kModelE2B, kModelE4B];
 ///
 /// iOS gotchas baked in (do not change without re-testing on device):
 ///
-/// (1) [maxTokens] is hardcoded to **1536**. 2048 crashes E4B at runtime
+/// (1) [_kMaxTokens] is hardcoded to **1536**. 2048 crashes E4B at runtime
 ///     regardless of entitlements. 1536 runs consistently.
 ///
-/// (2) [ModelFileType.litertlm] is required in [installModel]. Without it,
+/// (2) [ModelFileType.litertlm] is required in [download]. Without it,
 ///     iOS routes through the wrong chat template and prefill crashes.
 ///
 /// (3) [PreferredBackend.gpu] is always used — CPU fallback is not tested.
 ///
-/// (4) [supportAudio] is set to **true** at engine level in [_loadModel].
+/// (4) `supportAudio: true` at engine level in [_loadModel] and [getActiveModel].
 ///     Without this, the audio encoder weights are not loaded and a later
 ///     [Message.withAudio] call NULL-derefs in ProcessAndCombineContents.
 class ModelService {
@@ -74,49 +75,57 @@ class ModelService {
   /// Downloads and loads [choice] into memory.
   ///
   /// Returns a stream of progress percentages (0–100). The caller should
-  /// await stream completion (onDone) before using [isReady].
-  Stream<int> download(ModelChoice choice) async* {
+  /// listen to stream events for UI updates. The stream completes (onDone)
+  /// after the model is loaded; check [isReady] and [statusText] then.
+  ///
+  /// Progress is reported via the [withProgress] callback which fires on
+  /// a background isolate — the stream adapter queues values to the UI isolate.
+  Stream<int> download(ModelChoice choice) {
     _ready = false;
     _currentChoice = choice;
     _statusText = 'Downloading ${choice.label}…';
 
-    try {
-      // iOS gotcha 2: ModelFileType.litertlm is required for Gemma 4 on iOS.
-      final installer = FlutterGemma.installModel(
-        modelType: choice.modelType,
-        fileType: ModelFileType.litertlm,
-      )
-          .fromNetwork(
-            choice.url,
-            token: const String.fromEnvironment('HUGGINGFACE_TOKEN'),
-          );
+    // Use a StreamController so the withProgress callback (which fires on the
+    // download isolate) can enqueue into the stream consumed by the UI.
+    late final StreamController<int> controller;
+    controller = StreamController<int>(
+      onListen: () async {
+        try {
+          // iOS gotcha 2: ModelFileType.litertlm is required for Gemma 4 on iOS.
+          await FlutterGemma.installModel(
+            modelType: choice.modelType,
+            fileType: ModelFileType.litertlm,
+          )
+              .fromNetwork(
+                choice.url,
+                token: const String.fromEnvironment('HUGGINGFACE_TOKEN'),
+              )
+              .withProgress((p) {
+                if (!controller.isClosed) controller.add(p);
+              })
+              .install();
 
-      int lastProgress = 0;
-      await installer.withProgress((p) {
-        lastProgress = p;
-      }).install();
+          _statusText = 'Loading model into memory…';
+          if (!controller.isClosed) controller.add(100);
 
-      // Yield 100 to signal completion.
-      yield 100;
-      _ = lastProgress; // suppress unused-variable warning
+          await _loadModel(choice);
 
-      _statusText = 'Loading model into memory…';
+          _ready = true;
+          _statusText = 'Model ready.';
+          await controller.close();
+        } catch (e, st) {
+          _ready = false;
+          _statusText = 'Error: $e';
+          controller.addError(e, st);
+          await controller.close();
+        }
+      },
+    );
 
-      await _loadModel(choice);
-
-      _ready = true;
-      _statusText = 'Model ready.';
-    } catch (e) {
-      _ready = false;
-      _statusText = 'Error: $e';
-      rethrow;
-    }
+    return controller.stream;
   }
 
-  /// Loads (or pre-warms) the model engine.
-  ///
-  /// Called automatically by [download]; may also be called directly if the
-  /// model file is already installed (e.g., resuming after app restart).
+  /// Loads (or pre-warms) the model engine after the file is installed.
   Future<void> _loadModel(ModelChoice choice) async {
     // iOS gotcha 1: maxTokens 1536, not 2048.
     // iOS gotcha 3: PreferredBackend.gpu.
@@ -131,7 +140,7 @@ class ModelService {
   /// Returns [FlutterGemma.getActiveModel] for use by [InferenceService].
   ///
   /// Callers must ensure [isReady] is true before calling.
-  Future<GemmaLocalModel> getActiveModel() {
+  Future<InferenceModel> getActiveModel() {
     return FlutterGemma.getActiveModel(
       maxTokens: _kMaxTokens,
       preferredBackend: PreferredBackend.gpu,
