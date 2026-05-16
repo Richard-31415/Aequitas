@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 /// the stream completes (i.e., when the parent passes a non-null value on
 /// [DoneEvent]).
 /// [isStreaming] drives a subtle loading indicator while the model is generating.
-class TranslationPanel extends StatelessWidget {
+/// Auto-scrolls to the bottom as new translation tokens arrive.
+class TranslationPanel extends StatefulWidget {
   final String translationText;
   final String? reasoningSummary;
   final bool isStreaming;
@@ -19,6 +20,35 @@ class TranslationPanel extends StatelessWidget {
     this.reasoningSummary,
     this.isStreaming = false,
   });
+
+  @override
+  State<TranslationPanel> createState() => _TranslationPanelState();
+}
+
+class _TranslationPanelState extends State<TranslationPanel> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant TranslationPanel old) {
+    super.didUpdateWidget(old);
+    if (widget.translationText != old.translationText && _scroll.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.animateTo(
+            _scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 80),
+            curve: Curves.linear,
+          );
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +68,7 @@ class TranslationPanel extends StatelessWidget {
                       fontWeight: FontWeight.bold, color: Colors.indigo),
                 ),
                 const Spacer(),
-                if (isStreaming)
+                if (widget.isStreaming)
                   const SizedBox(
                     width: 14,
                     height: 14,
@@ -48,20 +78,22 @@ class TranslationPanel extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 200),
+              constraints: const BoxConstraints(maxHeight: 240),
               child: SingleChildScrollView(
+                controller: _scroll,
                 child: SelectableText(
-                  translationText.isEmpty
+                  widget.translationText.isEmpty
                       ? '(awaiting response…)'
-                      : translationText,
+                      : widget.translationText,
                   style: TextStyle(
                     fontSize: 15,
-                    color: translationText.isEmpty ? Colors.grey : null,
+                    color: widget.translationText.isEmpty ? Colors.grey : null,
                   ),
                 ),
               ),
             ),
-            if (reasoningSummary != null && reasoningSummary!.isNotEmpty) ...[
+            if (widget.reasoningSummary != null &&
+                widget.reasoningSummary!.isNotEmpty) ...[
               const SizedBox(height: 10),
               Wrap(
                 children: [
@@ -69,7 +101,7 @@ class TranslationPanel extends StatelessWidget {
                     avatar: const Icon(Icons.lightbulb_outline,
                         size: 16, color: Colors.amber),
                     label: Text(
-                      reasoningSummary!,
+                      widget.reasoningSummary!,
                       style: const TextStyle(fontSize: 12),
                     ),
                     backgroundColor:

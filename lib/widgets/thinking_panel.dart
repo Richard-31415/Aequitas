@@ -3,11 +3,41 @@ import 'package:flutter/material.dart';
 /// Displays the model's live chain-of-thought monologue in purple monospace.
 ///
 /// Content streams in via [ThinkingEvent]s; the parent accumulates and passes
-/// the full accumulated string here. Panel is capped at 220 px and scrollable.
-class ThinkingPanel extends StatelessWidget {
+/// the full accumulated string here. Panel is capped at 240 px and scrollable.
+/// Auto-scrolls to the bottom as new tokens arrive.
+class ThinkingPanel extends StatefulWidget {
   final String content;
 
   const ThinkingPanel({super.key, required this.content});
+
+  @override
+  State<ThinkingPanel> createState() => _ThinkingPanelState();
+}
+
+class _ThinkingPanelState extends State<ThinkingPanel> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant ThinkingPanel old) {
+    super.didUpdateWidget(old);
+    if (widget.content != old.content && _scroll.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.animateTo(
+            _scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 80),
+            curve: Curves.linear,
+          );
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,14 +63,17 @@ class ThinkingPanel extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
+              constraints: const BoxConstraints(maxHeight: 240),
               child: SingleChildScrollView(
+                controller: _scroll,
                 child: SelectableText(
-                  content.isEmpty ? '(thinking not yet started…)' : content,
+                  widget.content.isEmpty
+                      ? '(thinking not yet started…)'
+                      : widget.content,
                   style: TextStyle(
                     fontFamily: 'Menlo',
                     fontSize: 12,
-                    color: content.isEmpty
+                    color: widget.content.isEmpty
                         ? Colors.grey
                         : Colors.deepPurple.shade700,
                   ),
