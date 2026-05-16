@@ -46,8 +46,9 @@ const kAvailableModels = <ModelChoice>[kModelE2B, kModelE4B];
 ///
 /// iOS gotchas baked in (do not change without re-testing on device):
 ///
-/// (1) [_kMaxTokens] is hardcoded to **1536**. 2048 crashes E4B at runtime
-///     regardless of entitlements. 1536 runs consistently.
+/// (1) [maxTokens] defaults to **1536** ([kDefaultMaxTokens]). 2048 sometimes
+///     crashes E4B at runtime regardless of entitlements. Field is mutable
+///     so callers can test other values via UI; set BEFORE [download].
 ///
 /// (2) [ModelFileType.litertlm] is required in [download]. Without it,
 ///     iOS routes through the wrong chat template and prefill crashes.
@@ -58,8 +59,15 @@ const kAvailableModels = <ModelChoice>[kModelE2B, kModelE4B];
 ///     Without this, the audio encoder weights are not loaded and a later
 ///     [Message.withAudio] call NULL-derefs in ProcessAndCombineContents.
 class ModelService {
-  // iOS-baked constraint: 1536, not 2048. See class doc.
-  static const int _kMaxTokens = 1536;
+  /// Empirically-confirmed stable ceiling. 2048 sometimes crashes E4B at
+  /// runtime regardless of entitlement; 1536 runs consistently with audio.
+  /// Exposed so callers can reference the default rather than guessing.
+  static const int kDefaultMaxTokens = 1536;
+
+  /// Standard token-budget options matching the reference impl's dropdown.
+  /// 1024 / 1536 are the safe band; 1792 / 2048 risk runtime crashes on E4B
+  /// but give more output headroom (especially against a verbose system prompt).
+  static const List<int> kMaxTokensOptions = [512, 1024, 1536, 1792, 2048];
 
   // MethodChannel mirroring ios/Runner/AppDelegate.swift.
   static const _memChannel = MethodChannel('aequitas/memory_stats');
@@ -67,6 +75,12 @@ class ModelService {
   bool _ready = false;
   ModelChoice? _currentChoice;
   String _statusText = 'Idle.';
+
+  /// Total context budget (input + output). Set BEFORE calling [download];
+  /// baked in at engine load time. Defaults to [kDefaultMaxTokens]. Once
+  /// [isReady] is true the value is frozen — to change, callers must kill
+  /// and relaunch the app (the native model cannot be unloaded in-process).
+  int maxTokens = kDefaultMaxTokens;
 
   /// When non-null, passes [enableSpeculativeDecoding] through to
   /// [FlutterGemma.getActiveModel]. Null means use the library default.
@@ -146,11 +160,11 @@ class ModelService {
 
   /// Loads (or pre-warms) the model engine after the file is installed.
   Future<void> _loadModel(ModelChoice choice) async {
-    // iOS gotcha 1: maxTokens 1536, not 2048.
+    // iOS gotcha 1: maxTokens — caller-configurable; defaults to kDefaultMaxTokens.
     // iOS gotcha 3: PreferredBackend.gpu.
     // iOS gotcha 4: supportAudio: true loads audio encoder weights now.
     await FlutterGemma.getActiveModel(
-      maxTokens: _kMaxTokens,
+      maxTokens: maxTokens,
       preferredBackend: PreferredBackend.gpu,
       supportAudio: true,
       enableSpeculativeDecoding: speculativeDecoding,
@@ -162,7 +176,7 @@ class ModelService {
   /// Callers must ensure [isReady] is true before calling.
   Future<InferenceModel> getActiveModel() {
     return FlutterGemma.getActiveModel(
-      maxTokens: _kMaxTokens,
+      maxTokens: maxTokens,
       preferredBackend: PreferredBackend.gpu,
       supportAudio: true,
       enableSpeculativeDecoding: speculativeDecoding,

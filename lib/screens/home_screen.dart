@@ -33,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final InferenceService _inferenceService;
 
   ModelChoice _choice = kModelE4B;
+  int _maxTokens = ModelService.kDefaultMaxTokens;
   int _downloadProgress = 0;
   bool _downloading = false;
   String _status = 'Idle.';
@@ -60,6 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _downloadProgress = 0;
       _status = 'Starting download…';
     });
+
+    // Apply the picked maxTokens BEFORE download — baked in at engine load time.
+    _modelService.maxTokens = _maxTokens;
 
     try {
       await for (final progress in _modelService.download(_choice)) {
@@ -170,6 +174,27 @@ class _HomeScreenState extends State<HomeScreen> {
                             (m) => DropdownMenuItem(
                               value: m,
                               child: Text(m.label),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'maxTokens (total context budget, locked after load)',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                    DropdownButton<int>(
+                      isExpanded: true,
+                      value: _maxTokens,
+                      onChanged:
+                          _downloading || _modelService.isReady
+                              ? null
+                              : (v) => setState(() => _maxTokens = v!),
+                      items: ModelService.kMaxTokensOptions
+                          .map(
+                            (v) => DropdownMenuItem(
+                              value: v,
+                              child: Text('$v'),
                             ),
                           )
                           .toList(),
