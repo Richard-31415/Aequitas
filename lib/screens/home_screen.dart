@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/inference_result.dart';
 import '../prompts/system_prompt.dart';
 import '../services/audio_service.dart';
@@ -233,6 +234,61 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ---------------------------------------------------------------------------
+  // Copy run results
+  // ---------------------------------------------------------------------------
+
+  void _copyAll() {
+    final inputDesc = _lastAudioSummary != null
+        ? '[Audio recorded: ${_lastAudioSummary!.durationSeconds.toStringAsFixed(1)}s, ${_lastAudioSummary!.bytes} bytes]'
+        : _lastSubmittedText.isNotEmpty
+            ? _lastSubmittedText
+            : '(none yet)';
+
+    final s = _statsData;
+    final stats = StringBuffer()
+      ..writeln('TTFT: ${s.ttftMs ?? "—"} ms')
+      ..writeln(
+          'Total: ${s.totalMs == null ? "—" : "${(s.totalMs! / 1000).toStringAsFixed(2)} s"}')
+      ..writeln(
+          'Speed: ${s.decodeTokPerSec == null ? "—" : "${s.decodeTokPerSec!.toStringAsFixed(1)} tok/s"}')
+      ..writeln(
+          'Tokens: ${s.thinkingTokens + s.translationTokens} (${s.thinkingTokens} thinking · ${s.translationTokens} translation)')
+      ..writeln('RSS idle: ${s.rssIdleMb ?? "—"} MB')
+      ..writeln('RSS peak: ${s.rssPeakMb ?? "—"} MB');
+
+    final bundle = StringBuffer()
+      ..writeln('=== AEQUITAS RUN ===')
+      ..writeln('Model: ${_choice.label}')
+      ..writeln('maxTokens: $_maxTokens')
+      ..writeln('')
+      ..writeln('--- INPUT ---')
+      ..writeln(inputDesc)
+      ..writeln('')
+      ..writeln('--- STATS ---')
+      ..write(stats)
+      ..writeln('')
+      ..writeln('--- THINKING ---')
+      ..writeln(_thinking.isEmpty ? '(no thinking emitted)' : _thinking)
+      ..writeln('')
+      ..writeln('--- TRANSLATION ---')
+      ..writeln(_translationBody.isEmpty ? '(no translation)' : _translationBody)
+      ..writeln('')
+      ..writeln('--- REASONING SUMMARY ---')
+      ..writeln(_reasoningSummary ?? '(none)');
+
+    Clipboard.setData(ClipboardData(text: bundle.toString()));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Run copied to clipboard'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
+  bool get _hasOutput =>
+      _thinking.isNotEmpty || _translationBody.isNotEmpty || _statsData.totalMs != null;
+
+  // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
 
@@ -245,7 +301,14 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('Aequitas'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         toolbarHeight: 44,
-        actions: const [AirplaneBadge()],
+        actions: [
+          IconButton(
+            tooltip: 'Copy run results to clipboard',
+            icon: const Icon(Icons.copy_all_outlined),
+            onPressed: _hasOutput ? _copyAll : null,
+          ),
+          const AirplaneBadge(),
+        ],
       ),
       // Tap outside TextField to dismiss keyboard.
       body: GestureDetector(
