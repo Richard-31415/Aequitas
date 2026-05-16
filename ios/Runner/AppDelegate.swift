@@ -22,7 +22,7 @@ import Darwin
     // Channel name mirrors the Dart-side ModelService._memChannel constant.
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MemoryStatsPlugin") {
       let channel = FlutterMethodChannel(
-        name: "gemma4_demo/memory_stats",
+        name: "aequitas/memory_stats",
         binaryMessenger: registrar.messenger()
       )
       channel.setMethodCallHandler { call, result in
