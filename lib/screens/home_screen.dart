@@ -1,25 +1,30 @@
-// THROWAWAY UI — Block 1.3 will replace this with the full 3-panel layout
-// (SourcePanel, ThinkingPanel, TranslationPanel, StatsCard, AirplaneBadge,
-// RecordButton). Keep this file short and unstylized.
+// Aequitas — real 3-panel UI (Block 1.3)
 //
-// Smoke-test checklist:
-//   1. Pick a model (E2B is faster for iteration; E4B for real demos).
-//   2. Tap "Download + load" — watch progress bar; wait for "Model ready."
-//   3. Tap "Run text inference" — watch thinking panel fill, then translation.
-//   4. Confirm TTFT and tok/s appear in the status line.
+// Layout (top → bottom):
+//   AppBar (AirplaneBadge action)
+//   → Settings card (model picker + maxTokens, collapsible)
+//   → Download + load row
+//   → Input row (TextField + RecordButton)
+//   → SourcePanel
+//   → ThinkingPanel
+//   → TranslationPanel
+//   → StatsCard
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-
 import '../models/inference_result.dart';
 import '../prompts/system_prompt.dart';
+import '../services/audio_service.dart';
 import '../services/inference_service.dart';
 import '../services/model_service.dart';
-
-// Canonical smoke-test input from the system prompt's Example 1.
-const _kSmokeTestInput =
-    'mi jefe me golpeaba todos los días cuando era niño';
+import '../widgets/airplane_badge.dart';
+import '../widgets/record_button.dart';
+import '../widgets/source_panel.dart';
+import '../widgets/stats_card.dart';
+import '../widgets/thinking_panel.dart';
+import '../widgets/translation_panel.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,19 +34,35 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // Services — single instances, owned by this state.
   final _modelService = ModelService();
   late final InferenceService _inferenceService;
+  final _audioService = AudioService();
 
+  // --- Model settings ---
   ModelChoice _choice = kModelE4B;
   int _maxTokens = ModelService.kDefaultMaxTokens;
-  int _downloadProgress = 0;
   bool _downloading = false;
-  String _status = 'Idle.';
+  int _downloadProgress = 0;
+  String _modelStatus = 'Idle.';
 
-  String _thinking = '';
-  String _translation = '';
+  // --- Input state ---
+  final _textController = TextEditingController();
+  // Tracks what was submitted for the current / last inference.
+  String _lastSubmittedText = '';
+  AudioInputSummary? _lastAudioSummary;
+
+  // --- Inference output ---
   bool _generating = false;
+  String _thinking = '';
+  String _translationRaw = ''; // accumulated tokens including trailer
+  String? _reasoningSummary; // parsed out on DoneEvent
+  String _translationBody = ''; // body with trailer stripped (shown while streaming)
   StreamSubscription<InferenceEvent>? _sub;
+
+  // --- Stats ---
+  StatsCardData _statsData = const StatsCardData();
+  int? _rssIdleMb; // captured before inference starts
 
   @override
   void initState() {
@@ -52,84 +73,129 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _sub?.cancel();
+    _textController.dispose();
+    _audioService.dispose();
     super.dispose();
   }
+
+  // ---------------------------------------------------------------------------
+  // Download + load
+  // ---------------------------------------------------------------------------
 
   Future<void> _downloadAndLoad() async {
     setState(() {
       _downloading = true;
       _downloadProgress = 0;
-      _status = 'Starting download…';
+      _modelStatus = 'Starting download…';
     });
 
-    // Apply the picked maxTokens BEFORE download — baked in at engine load time.
     _modelService.maxTokens = _maxTokens;
+
+    // Capture idle RSS before loading the model.
+    _rssIdleMb = await _modelService.currentPhysFootprintMb();
 
     try {
       await for (final progress in _modelService.download(_choice)) {
         if (!mounted) return;
         setState(() {
           _downloadProgress = progress;
-          _status = _modelService.statusText;
+          _modelStatus = _modelService.statusText;
         });
       }
 
       if (!mounted) return;
       final memMb = await _modelService.currentPhysFootprintMb();
       setState(() {
-        _status = 'Model ready. phys_footprint: $memMb MB';
+        _modelStatus = 'Model ready. phys_footprint: $memMb MB';
+        _rssIdleMb = memMb; // update idle baseline post-load
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _status = 'Download/load error: $e');
+      setState(() => _modelStatus = 'Download/load error: $e');
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
   }
 
-  Future<void> _runTextInference() async {
+  // ---------------------------------------------------------------------------
+  // Inference
+  // ---------------------------------------------------------------------------
+
+  Future<void> _runInference({String? text, Uint8List? audioBytes}) async {
     if (!_modelService.isReady || _generating) return;
+
+    // Capture idle RSS now if we don't have a baseline yet.
+    _rssIdleMb ??= await _modelService.currentPhysFootprintMb();
 
     setState(() {
       _generating = true;
       _thinking = '';
-      _translation = '';
-      _status = 'Running inference…';
+      _translationRaw = '';
+      _translationBody = '';
+      _reasoningSummary = null;
+      _statsData = const StatsCardData();
     });
 
     _sub?.cancel();
     _sub = _inferenceService
         .run(
-          text: _kSmokeTestInput,
+          text: text,
+          audioBytes: audioBytes,
           systemPrompt: aequitasSystemPrompt,
           modelType: _choice.modelType,
         )
         .listen(
-          (event) {
+          (event) async {
             if (!mounted) return;
             switch (event) {
               case ThinkingEvent(:final content):
                 setState(() => _thinking += content);
+
               case TranslationEvent(:final token):
-                setState(() => _translation += token);
+                setState(() {
+                  _translationRaw += token;
+                  // While streaming, strip any partial trailer and show body.
+                  final parsed = parseTranslationOutput(_translationRaw);
+                  _translationBody = parsed.translationText;
+                });
+
               case DoneEvent(
                   :final totalMs,
                   :final ttftMs,
                   :final decodeTokPerSec,
                   :final totalTokens,
                 ):
+                // Parse final output now that stream is complete.
+                final parsed = parseTranslationOutput(_translationRaw);
+                final rssPeak = await _modelService.currentPhysFootprintMb();
+                if (!mounted) return;
+
+                // Count thinking vs. translation tokens from accumulated text
+                // lengths as a heuristic (DoneEvent only has totalTokens).
+                // Rough split: thinkingTokens ≈ totalTokens * thinking_chars /
+                // total_chars. For the stats card we just use what DoneEvent
+                // gives us for the total and leave the split to 0/total until
+                // InferenceService exposes it directly.
                 setState(() {
                   _generating = false;
-                  _status = 'Done. '
-                      'TTFT: ${ttftMs ?? "—"} ms  '
-                      '${decodeTokPerSec?.toStringAsFixed(1) ?? "—"} tok/s  '
-                      '$totalTokens tokens  '
-                      '${(totalMs / 1000).toStringAsFixed(2)} s total';
+                  _translationBody = parsed.translationText;
+                  _reasoningSummary = parsed.reasoningSummary;
+                  _statsData = StatsCardData(
+                    ttftMs: ttftMs,
+                    totalMs: totalMs,
+                    decodeTokPerSec: decodeTokPerSec,
+                    thinkingTokens: 0, // split not available from DoneEvent
+                    translationTokens: totalTokens,
+                    rssIdleMb: _rssIdleMb,
+                    rssPeakMb: rssPeak,
+                  );
                 });
+
               case ErrorEvent(:final error):
+                if (!mounted) return;
                 setState(() {
                   _generating = false;
-                  _status = 'Inference error: $error';
+                  _modelStatus = 'Inference error: $error';
                 });
             }
           },
@@ -137,202 +203,251 @@ class _HomeScreenState extends State<HomeScreen> {
         );
   }
 
+  void _onSubmitText() {
+    final text = _textController.text.trim();
+    if (text.isEmpty || !_modelService.isReady || _generating) return;
+    setState(() {
+      _lastSubmittedText = text;
+      _lastAudioSummary = null;
+    });
+    _runInference(text: text);
+  }
+
+  void _onAudioReady(Uint8List bytes, Duration duration) {
+    setState(() {
+      _lastSubmittedText = '';
+      _lastAudioSummary = AudioInputSummary(
+        durationSeconds: duration.inMilliseconds / 1000.0,
+        bytes: bytes.length,
+      );
+    });
+    _runInference(audioBytes: bytes);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
+    final modelLocked = _downloading || _modelService.isReady;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Aequitas — Smoke Test'),
+        title: const Text('Aequitas'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         toolbarHeight: 44,
+        actions: const [AirplaneBadge()],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Model selector + download
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+      // Tap outside TextField to dismiss keyboard.
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ---- Settings card (ExpansionTile keeps it tidy) ----
+              Card(
+                child: ExpansionTile(
+                  initiallyExpanded: !_modelService.isReady,
+                  title: Row(
+                    children: [
+                      const Icon(Icons.settings_outlined, size: 16),
+                      const SizedBox(width: 8),
+                      Text(
+                        _modelService.isReady
+                            ? 'Model: ${_choice.label}'
+                            : 'Model settings',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                    ],
+                  ),
                   children: [
-                    const Text(
-                      'Model',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    DropdownButton<ModelChoice>(
-                      isExpanded: true,
-                      value: _choice,
-                      onChanged:
-                          _downloading || _modelService.isReady
-                              ? null
-                              : (c) => setState(() => _choice = c!),
-                      items: kAvailableModels
-                          .map(
-                            (m) => DropdownMenuItem(
-                              value: m,
-                              child: Text(m.label),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'maxTokens (total context budget, locked after load)',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                    DropdownButton<int>(
-                      isExpanded: true,
-                      value: _maxTokens,
-                      onChanged:
-                          _downloading || _modelService.isReady
-                              ? null
-                              : (v) => setState(() => _maxTokens = v!),
-                      items: ModelService.kMaxTokensOptions
-                          .map(
-                            (v) => DropdownMenuItem(
-                              value: v,
-                              child: Text('$v'),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        FilledButton.icon(
-                          onPressed:
-                              _downloading || _modelService.isReady
-                                  ? null
-                                  : _downloadAndLoad,
-                          icon: const Icon(Icons.download),
-                          label: const Text('Download + load'),
-                        ),
-                        const SizedBox(width: 12),
-                        if (_downloading) ...[
-                          Expanded(
-                            child: LinearProgressIndicator(
-                              value: _downloadProgress / 100.0,
-                            ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DropdownButton<ModelChoice>(
+                            isExpanded: true,
+                            value: _choice,
+                            onChanged: modelLocked
+                                ? null
+                                : (c) => setState(() => _choice = c!),
+                            items: kAvailableModels
+                                .map(
+                                  (m) => DropdownMenuItem(
+                                    value: m,
+                                    child: Text(m.label),
+                                  ),
+                                )
+                                .toList(),
                           ),
-                          const SizedBox(width: 8),
-                          Text('$_downloadProgress%'),
+                          const Text(
+                            'maxTokens (total context budget, locked after load)',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
+                          DropdownButton<int>(
+                            isExpanded: true,
+                            value: _maxTokens,
+                            onChanged: modelLocked
+                                ? null
+                                : (v) => setState(() => _maxTokens = v!),
+                            items: ModelService.kMaxTokensOptions
+                                .map(
+                                  (v) => DropdownMenuItem(
+                                    value: v,
+                                    child: Text('$v'),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                          if (_modelService.isReady)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2, bottom: 4),
+                              child: Text(
+                                'Settings locked — kill and relaunch to change.',
+                                style:
+                                    TextStyle(fontSize: 11, color: Colors.grey),
+                              ),
+                            ),
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _status,
-                      style: const TextStyle(color: Colors.grey, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            // Inference controls
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Smoke-test input',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      _kSmokeTestInput,
-                      style: const TextStyle(
-                        fontStyle: FontStyle.italic,
-                        color: Colors.blueGrey,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    FilledButton.icon(
-                      onPressed:
-                          _modelService.isReady && !_generating
-                              ? _runTextInference
-                              : null,
-                      icon: const Icon(Icons.play_arrow),
-                      label: Text(
-                        _generating ? 'Generating…' : 'Run text inference',
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
 
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
 
-            // Thinking output
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Thinking',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 220),
-                      child: SingleChildScrollView(
-                        child: SelectableText(
-                          _thinking.isEmpty
-                              ? '(no thinking emitted yet)'
-                              : _thinking,
-                          style: const TextStyle(
-                            fontFamily: 'Menlo',
-                            fontSize: 12,
-                            color: Colors.deepPurple,
+              // ---- Download + load row ----
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          FilledButton.icon(
+                            onPressed: modelLocked ? null : _downloadAndLoad,
+                            icon: const Icon(Icons.download),
+                            label: Text(
+                              _downloading ? 'Downloading…' : 'Download + load',
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          if (_downloading) ...[
+                            Expanded(
+                              child: LinearProgressIndicator(
+                                value: _downloadProgress / 100.0,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text('$_downloadProgress%'),
+                          ],
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        _modelStatus,
+                        style:
+                            const TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
 
-            // Translation output
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Translation',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 160),
-                      child: SingleChildScrollView(
-                        child: SelectableText(
-                          _translation.isEmpty
-                              ? '(awaiting response)'
-                              : _translation,
-                          style: const TextStyle(fontSize: 14),
+              // ---- Input row (TextField + RecordButton) ----
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _textController,
+                          enabled: _modelService.isReady && !_generating,
+                          maxLines: 3,
+                          minLines: 1,
+                          decoration: const InputDecoration(
+                            hintText: 'Type or tap mic to speak…',
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            isDense: true,
+                          ),
+                          onSubmitted: (_) => _onSubmitText(),
+                          textInputAction: TextInputAction.done,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FilledButton(
+                            onPressed: _modelService.isReady && !_generating
+                                ? _onSubmitText
+                                : null,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(56, 40),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                            ),
+                            child: const Icon(Icons.send, size: 18),
+                          ),
+                          const SizedBox(height: 4),
+                          RecordButton(
+                            audioService: _audioService,
+                            onAudioReady: _onAudioReady,
+                            disabled: !_modelService.isReady || _generating,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+
+              const SizedBox(height: 8),
+
+              // ---- Source panel ----
+              SourcePanel(
+                text: _lastSubmittedText.isNotEmpty ? _lastSubmittedText : null,
+                audioSummary: _lastAudioSummary,
+              ),
+
+              const SizedBox(height: 8),
+
+              // ---- Thinking panel ----
+              ThinkingPanel(content: _thinking),
+
+              const SizedBox(height: 8),
+
+              // ---- Translation panel ----
+              TranslationPanel(
+                translationText: _translationBody,
+                reasoningSummary: _generating ? null : _reasoningSummary,
+                isStreaming: _generating,
+              ),
+
+              const SizedBox(height: 8),
+
+              // ---- Stats card ----
+              StatsCard(data: _statsData),
+
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );
