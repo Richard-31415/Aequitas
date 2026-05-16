@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Controller so we can programmatically collapse the settings tile once
   // the model loads (initiallyExpanded only fires at widget creation).
-  final _settingsController = ExpansionTileController();
+  final _settingsController = ExpansibleController();
 
   @override
   void initState() {
