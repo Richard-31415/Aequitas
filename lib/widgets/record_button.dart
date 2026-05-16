@@ -35,6 +35,13 @@ class _RecordButtonState extends State<RecordButton> {
   Duration _elapsed = Duration.zero;
   bool _recording = false;
 
+  // Non-reentrant guard: prevents a second tap from entering _toggle() while
+  // the first async call is still awaiting startRecording() / stopAndReadBytes().
+  // Without this, two rapid taps both pass the !_recording check (which is only
+  // updated inside setState after the await) and can start two Timer.periodic
+  // instances, leaking the first ticker until widget disposal.
+  bool _toggling = false;
+
   @override
   void dispose() {
     _ticker?.cancel();
@@ -43,52 +50,57 @@ class _RecordButtonState extends State<RecordButton> {
 
   Future<void> _toggle() async {
     if (widget.disabled) return;
+    if (_toggling) return;
+    _toggling = true;
+    try {
+      if (!_recording) {
+        // --- Start recording ---
+        final granted = await widget.audioService.requestPermission();
+        if (!granted) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Microphone permission denied.')),
+          );
+          return;
+        }
 
-    if (!_recording) {
-      // --- Start recording ---
-      final granted = await widget.audioService.requestPermission();
-      if (!granted) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Microphone permission denied.')),
-        );
-        return;
-      }
+        final started = await widget.audioService.startRecording();
+        if (!started) return;
 
-      final started = await widget.audioService.startRecording();
-      if (!started) return;
+        setState(() {
+          _recording = true;
+          _elapsed = Duration.zero;
+        });
 
-      setState(() {
-        _recording = true;
-        _elapsed = Duration.zero;
-      });
-
-      // Tick every second to refresh the elapsed display.
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        setState(() => _elapsed = widget.audioService.elapsed);
-      });
-    } else {
-      // --- Stop recording ---
-      _ticker?.cancel();
-      _ticker = null;
-
-      final duration = widget.audioService.elapsed;
-      final bytes = await widget.audioService.stopAndReadBytes();
-
-      if (!mounted) return;
-      setState(() {
-        _recording = false;
-        _elapsed = Duration.zero;
-      });
-
-      if (bytes != null && bytes.isNotEmpty) {
-        widget.onAudioReady(bytes, duration);
+        // Tick every second to refresh the elapsed display.
+        _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (!mounted) return;
+          setState(() => _elapsed = widget.audioService.elapsed);
+        });
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recording was empty — try again.')),
-        );
+        // --- Stop recording ---
+        _ticker?.cancel();
+        _ticker = null;
+
+        final duration = widget.audioService.elapsed;
+        final bytes = await widget.audioService.stopAndReadBytes();
+
+        if (!mounted) return;
+        setState(() {
+          _recording = false;
+          _elapsed = Duration.zero;
+        });
+
+        if (bytes != null && bytes.isNotEmpty) {
+          widget.onAudioReady(bytes, duration);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Recording was empty — try again.')),
+          );
+        }
       }
+    } finally {
+      _toggling = false;
     }
   }
 
