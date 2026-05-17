@@ -108,9 +108,20 @@ class InferenceService {
       // Message.withAudio; should be false for text-only to avoid unnecessary
       // memory overhead.
       final hasAudio = audioBytes != null;
+
+      // isThinking: true makes flutter_gemma's internal pipeline (chat.dart
+      // ~L249-261) treat this chat as thinking-aware. Without it, ModelType.gemma4
+      // is NOT in chat.dart's modelCanThink set (only deepSeek/qwen/qwen3/gemmaIt
+      // are), so the internal ModelThinkingFilter is bypassed and raw
+      // `<|channel>thought\n...<channel|>` markers leak into TextResponse tokens.
+      // Our external ModelThinkingFilter wrap below would then have to strip them,
+      // which works in most cases but produces noisy debugPrint logs and risks
+      // edge cases with unusual token batching. Passing isThinking: true makes
+      // the internal filter authoritative and our external wrap a safety net.
       chat = await model.createChat(
         systemInstruction: systemPrompt.trim().isNotEmpty ? systemPrompt : null,
         supportAudio: hasAudio,
+        isThinking: true,
       );
 
       if (hasAudio) {
