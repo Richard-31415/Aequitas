@@ -25,6 +25,7 @@ import '../widgets/source_panel.dart';
 import '../widgets/stats_card.dart';
 import '../widgets/thinking_panel.dart';
 import '../widgets/translation_panel.dart';
+import 'eval_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -301,6 +302,21 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         toolbarHeight: 44,
         actions: [
+          IconButton(
+            tooltip: 'Open eval screen',
+            icon: const Icon(Icons.fact_check_outlined),
+            onPressed: _modelService.isReady
+                ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EvalScreen(
+                          modelService: _modelService,
+                          inferenceService: _inferenceService,
+                        ),
+                      ),
+                    )
+                : null,
+          ),
           IconButton(
             tooltip: 'Copy run results to clipboard',
             icon: const Icon(Icons.copy_all_outlined),

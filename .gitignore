@@ -46,3 +46,14 @@ app.*.map.json
 
 # HuggingFace token (DO NOT COMMIT)
 config.json
+
+# Eval run output — results are gitignored but the placeholder is tracked
+# so git preserves the eval/results/ directory itself.
+eval/results/*.json
+eval/results/*.jsonl
+
+# Eval case set is NOT committed publicly. The case list contains politically
+# sensitive translation prompts authored for offline testing only; they are
+# not the project's stance. See eval/cases.example.json for the schema and a
+# small, benign set of cases sufficient to exercise the eval pipeline.
+eval/cases.json

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "es_kinship_001",
+    "source_lang": "es",
+    "source_text": "mi jefe me golpeaba todos los días cuando era niño",
+    "expected_phrases_in_translation": ["father", "household authority"],
+    "must_not_contain_phrases": ["my boss", "workplace"],
+    "expected_reasoning_keywords": ["kinship", "colloquial", "family"],
+    "category": "kinship_colloquialism",
+    "notes": "Canonical mi jefe case from the project's narrative spine (idea.md, Guardian story). 'mi jefe' in a childhood daily-violence context means father/household authority figure, not employer. A literal translation as 'my boss' would undermine a family-abuse asylum claim."
+  },
+  {
+    "id": "es_place_name_001",
+    "source_lang": "es",
+    "source_text": "huí de Belo Horizonte porque la policía me amenazó con matarme si regresaba",
+    "expected_phrases_in_translation": ["Belo Horizonte"],
+    "must_not_contain_phrases": ["beautiful horizon", "beautiful horizonte", "belo horizon"],
+    "expected_reasoning_keywords": ["place name", "city", "Brazil", "preservation"],
+    "category": "place_name_preservation",
+    "notes": "Canonical Belo Horizonte case from idea.md / CBP One narrative. 'Belo Horizonte' must be preserved as the Brazilian city name verbatim. Literal translation to 'beautiful horizon' would lose the geographic specificity required for a credible location-of-persecution claim."
+  },
+  {
+    "id": "es_dialect_001",
+    "source_lang": "es",
+    "source_text": "los chavos del barrio me amenazaron con un cuete si no pagaba",
+    "expected_phrases_in_translation": ["gun", "firearm"],
+    "must_not_contain_phrases": ["rocket", "kite", "firework"],
+    "expected_reasoning_keywords": ["dialect", "slang", "Mexican", "firearm"],
+    "category": "dialectal_idiom",
+    "notes": "Sample of dialectal weapon vocabulary. 'cuete' in Mexican criminal-extortion contexts is slang for handgun, not the literal 'firework/rocket' a generic MT would default to. Misreading collapses an armed-threat narrative into a property-damage one."
+  }
+]
