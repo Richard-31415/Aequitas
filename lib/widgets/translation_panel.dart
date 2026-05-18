@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Displays the accumulated translation output with an optional reasoning-summary
 /// chip parsed from the `[Reasoning summary: ...]` trailer.
@@ -50,8 +51,27 @@ class _TranslationPanelState extends State<TranslationPanel> {
     super.dispose();
   }
 
+  /// Copies the translation body (and the reasoning summary, if present) to
+  /// the system clipboard. Reasoning is appended as a "Translator's note" so
+  /// downstream paste contexts (case notes, legal record) see both together.
+  void _copyTranslation(BuildContext context) {
+    final hasSummary = widget.reasoningSummary != null &&
+        widget.reasoningSummary!.isNotEmpty;
+    final text = hasSummary
+        ? '${widget.translationText}\n\nTranslator\'s note: ${widget.reasoningSummary}'
+        : widget.translationText;
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Translation copied'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasTranslation = widget.translationText.isNotEmpty;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -73,6 +93,16 @@ class _TranslationPanelState extends State<TranslationPanel> {
                     width: 14,
                     height: 14,
                     child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else if (hasTranslation)
+                  IconButton(
+                    icon: const Icon(Icons.copy_outlined, size: 18),
+                    tooltip: 'Copy translation',
+                    onPressed: () => _copyTranslation(context),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                        minWidth: 28, minHeight: 28),
+                    visualDensity: VisualDensity.compact,
                   ),
               ],
             ),
@@ -86,7 +116,8 @@ class _TranslationPanelState extends State<TranslationPanel> {
                       ? '(awaiting response…)'
                       : widget.translationText,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 17,
+                    height: 1.35,
                     color: widget.translationText.isEmpty ? Colors.grey : null,
                   ),
                 ),
@@ -95,23 +126,32 @@ class _TranslationPanelState extends State<TranslationPanel> {
             if (widget.reasoningSummary != null &&
                 widget.reasoningSummary!.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Wrap(
-                children: [
-                  Chip(
-                    avatar: const Icon(Icons.lightbulb_outline,
-                        size: 16, color: Colors.amber),
-                    label: Text(
-                      widget.reasoningSummary!,
-                      style: const TextStyle(fontSize: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withAlpha((0.12 * 255).round()),
+                  border: Border.all(
+                      color: Colors.amber.withAlpha((0.4 * 255).round())),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2, right: 8),
+                      child: Icon(Icons.lightbulb_outline,
+                          size: 16, color: Colors.amber),
                     ),
-                    backgroundColor:
-                        Colors.amber.withAlpha((0.12 * 255).round()),
-                    side: BorderSide(
-                        color: Colors.amber.withAlpha((0.4 * 255).round())),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
-                  ),
-                ],
+                    Expanded(
+                      child: SelectableText(
+                        widget.reasoningSummary!,
+                        style: const TextStyle(fontSize: 13, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ],
