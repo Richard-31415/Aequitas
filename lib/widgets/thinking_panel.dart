@@ -53,7 +53,7 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
                     size: 16, color: Colors.deepPurple),
                 const SizedBox(width: 6),
                 const Text(
-                  'Thinking',
+                  'Reasoning',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: Colors.deepPurple,
@@ -68,11 +68,12 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
                 controller: _scroll,
                 child: SelectableText(
                   widget.content.isEmpty
-                      ? '(thinking not yet started…)'
+                      ? '(the model will show its reasoning here as it translates)'
                       : widget.content,
                   style: TextStyle(
                     fontFamily: 'Menlo',
-                    fontSize: 12,
+                    fontSize: 13,
+                    height: 1.4,
                     color: widget.content.isEmpty
                         ? Colors.grey
                         : Colors.deepPurple.shade700,

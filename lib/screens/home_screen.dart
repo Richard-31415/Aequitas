@@ -15,10 +15,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/inference_result.dart';
+import '../models/translation_session.dart';
 import '../prompts/system_prompt.dart';
 import '../services/audio_service.dart';
 import '../services/inference_service.dart';
 import '../services/model_service.dart';
+import '../services/session_store.dart';
 import '../widgets/airplane_badge.dart';
 import '../widgets/record_button.dart';
 import '../widgets/source_panel.dart';
@@ -26,6 +28,7 @@ import '../widgets/stats_card.dart';
 import '../widgets/thinking_panel.dart';
 import '../widgets/translation_panel.dart';
 import 'eval_screen.dart';
+import 'history_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -39,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _modelService = ModelService();
   late final InferenceService _inferenceService;
   final _audioService = AudioService();
+  final _sessionStore = SessionStore();
 
   // --- Model settings ---
   ModelChoice _choice = kModelE4B;
@@ -61,13 +65,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String _translationBody = ''; // body with trailer stripped (shown while streaming)
   StreamSubscription<InferenceEvent>? _sub;
 
-  // --- Stats ---
+  // --- Stats (hidden by default; toggle in Settings for demo/dev use) ---
   StatsCardData _statsData = const StatsCardData();
   int? _rssIdleMb; // captured before inference starts
-
-  // Controller so we can programmatically collapse the settings tile once
-  // the model loads (initiallyExpanded only fires at widget creation).
-  final _settingsController = ExpansibleController();
+  bool _showStats = false;
 
   @override
   void initState() {
@@ -111,11 +112,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       final memMb = await _modelService.currentPhysFootprintMb();
       setState(() {
-        _modelStatus = 'Model ready. phys_footprint: $memMb MB';
+        _modelStatus = 'Ready';
         _rssIdleMb = memMb; // update idle baseline post-load
       });
-      // Collapse the settings tile now that the model is locked.
-      _settingsController.collapse();
     } catch (e) {
       if (!mounted) return;
       setState(() => _modelStatus = 'Download/load error: $e');
@@ -170,6 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   :final totalMs,
                   :final ttftMs,
                   :final decodeTokPerSec,
+                  :final totalTokens,
                   :final thinkingTokens,
                   :final translationTokens,
                 ):
@@ -192,6 +192,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     rssPeakMb: rssPeak,
                   );
                 });
+
+                // Persist this session to the on-device JSONL log so it
+                // appears in History. Fire-and-forget — a failed write
+                // must not crash the inference completion path; the user
+                // already has the translation on screen.
+                final audioSummary = _lastAudioSummary;
+                final now = DateTime.now();
+                final session = TranslationSession(
+                  id: now.toUtc().millisecondsSinceEpoch.toString(),
+                  timestamp: now,
+                  sourceMode: audioSummary != null ? 'audio' : 'text',
+                  sourceText: audioSummary == null
+                      ? (_lastSubmittedText.isEmpty ? null : _lastSubmittedText)
+                      : null,
+                  audioDurationSec: audioSummary?.durationSeconds,
+                  audioBytesLength: audioSummary?.bytes,
+                  thinking: _thinking,
+                  translationBody: parsed.translationText,
+                  reasoningSummary: parsed.reasoningSummary,
+                  ttftMs: ttftMs,
+                  totalMs: totalMs,
+                  decodeTokPerSec: decodeTokPerSec,
+                  totalTokens: totalTokens,
+                  thinkingTokens: thinkingTokens,
+                  translationTokens: translationTokens,
+                );
+                unawaited(_sessionStore.append(session));
 
               case ErrorEvent(:final error):
                 if (!mounted) return;
@@ -231,6 +258,157 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     });
     _runInference(audioBytes: bytes);
+  }
+
+  /// Cancels an in-flight inference run. The async generator in
+  /// [InferenceService] runs `chat.close()` in `finally`, so cancelling the
+  /// stream subscription is enough to release the native session.
+  void _cancelInference() {
+    if (!_generating) return;
+    _sub?.cancel();
+    _sub = null;
+    setState(() {
+      _generating = false;
+      _modelStatus = 'Cancelled.';
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Settings dialog
+  // ---------------------------------------------------------------------------
+
+  Future<void> _openSettings() async {
+    final modelLocked = _downloading || _modelService.isReady;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  MediaQuery.of(ctx).viewInsets.bottom + 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.settings_outlined),
+                        const SizedBox(width: 8),
+                        const Text('Settings',
+                            style: TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.bold)),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    const Text('Model',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    DropdownButton<ModelChoice>(
+                      isExpanded: true,
+                      value: _choice,
+                      onChanged: modelLocked
+                          ? null
+                          : (c) {
+                              setState(() => _choice = c!);
+                              setSheetState(() {});
+                            },
+                      items: kAvailableModels
+                          .map((m) => DropdownMenuItem(
+                                value: m,
+                                child: Text(m.label),
+                              ))
+                          .toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Context window (maxTokens)',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    DropdownButton<int>(
+                      isExpanded: true,
+                      value: _maxTokens,
+                      onChanged: modelLocked
+                          ? null
+                          : (v) {
+                              setState(() => _maxTokens = v!);
+                              setSheetState(() {});
+                            },
+                      items: ModelService.kMaxTokensOptions
+                          .map((v) => DropdownMenuItem(
+                                value: v,
+                                child: Text('$v'),
+                              ))
+                          .toList(),
+                    ),
+                    // Per-model safe ranges (from on-device phys_footprint
+                    // testing). E2B headroom is generous; E4B is tight.
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        _choice == kModelE2B
+                            ? 'Safe up to 8192 on E2B (≈1.6 GB at 2048).'
+                            : 'Recommended ≤1536 on E4B. Higher values risk a runtime crash.',
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                    ),
+                    if (modelLocked)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Locked after the model loads — restart the app to change.',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    SwitchListTile(
+                      title: const Text('Show technical info'),
+                      subtitle: const Text(
+                        'Latency, throughput, and memory — useful for demos and benchmarking',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _showStats,
+                      contentPadding: EdgeInsets.zero,
+                      onChanged: (v) {
+                        setState(() => _showStats = v);
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    // Dev/demo utility: copies the full run bundle (input,
+                    // translation, full reasoning, stats). Distinct from the
+                    // translation-only copy button on the Translation panel.
+                    OutlinedButton.icon(
+                      onPressed: _hasOutput
+                          ? () {
+                              _copyAll();
+                              Navigator.of(ctx).pop();
+                            }
+                          : null,
+                      icon: const Icon(Icons.bug_report_outlined, size: 18),
+                      label: const Text('Copy last run (debug bundle)'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -294,8 +472,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final modelLocked = _downloading || _modelService.isReady;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Aequitas'),
@@ -318,9 +494,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 : null,
           ),
           IconButton(
-            tooltip: 'Copy run results to clipboard',
-            icon: const Icon(Icons.copy_all_outlined),
-            onPressed: _hasOutput ? _copyAll : null,
+            tooltip: 'History',
+            icon: const Icon(Icons.history),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => HistoryScreen(store: _sessionStore),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _openSettings,
           ),
           const AirplaneBadge(),
         ],
@@ -334,170 +521,143 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ---- Settings card (ExpansionTile keeps it tidy) ----
-              Card(
-                child: ExpansionTile(
-                  controller: _settingsController,
-                  initiallyExpanded: !_modelService.isReady,
-                  title: Row(
-                    children: [
-                      const Icon(Icons.settings_outlined, size: 16),
-                      const SizedBox(width: 8),
-                      Text(
-                        _modelService.isReady
-                            ? 'Model: ${_choice.label}'
-                            : 'Model settings',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                    ],
-                  ),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          DropdownButton<ModelChoice>(
-                            isExpanded: true,
-                            value: _choice,
-                            onChanged: modelLocked
-                                ? null
-                                : (c) => setState(() => _choice = c!),
-                            items: kAvailableModels
-                                .map(
-                                  (m) => DropdownMenuItem(
-                                    value: m,
-                                    child: Text(m.label),
-                                  ),
-                                )
-                                .toList(),
+              // ---- Load card (only until model is ready; settings live in
+              //      the gear-icon bottom sheet) ----
+              if (!_modelService.isReady) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _downloading ? null : _downloadAndLoad,
+                          icon: const Icon(Icons.download),
+                          label: Text(
+                            _downloading
+                                ? 'Loading translation model…'
+                                : 'Load translation model',
                           ),
-                          const Text(
-                            'maxTokens (total context budget, locked after load)',
-                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                        if (_downloading) ...[
+                          const SizedBox(height: 10),
+                          LinearProgressIndicator(
+                            value: _downloadProgress / 100.0,
                           ),
-                          DropdownButton<int>(
-                            isExpanded: true,
-                            value: _maxTokens,
-                            onChanged: modelLocked
-                                ? null
-                                : (v) => setState(() => _maxTokens = v!),
-                            items: ModelService.kMaxTokensOptions
-                                .map(
-                                  (v) => DropdownMenuItem(
-                                    value: v,
-                                    child: Text('$v'),
-                                  ),
-                                )
-                                .toList(),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$_downloadProgress%  ·  $_modelStatus',
+                            style: const TextStyle(
+                                color: Colors.grey, fontSize: 12),
                           ),
-                          if (_modelService.isReady)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 2, bottom: 4),
-                              child: Text(
-                                'Settings locked — kill and relaunch to change.',
-                                style:
-                                    TextStyle(fontSize: 11, color: Colors.grey),
-                              ),
-                            ),
+                        ] else if (_modelStatus.isNotEmpty &&
+                            _modelStatus != 'Idle.') ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _modelStatus,
+                            style: const TextStyle(
+                                color: Colors.grey, fontSize: 12),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 8),
+              ],
 
-              const SizedBox(height: 8),
-
-              // ---- Download + load row ----
+              // ---- Input area: language-pair indicator + TextField +
+              //      action row (mic on left, Translate/Cancel on right) ----
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Source → target language pair. Source is auto-detected
+                      // by Gemma 4 (no picker exposed); target is always English
+                      // in v1 — see BUILD_PLAN §1.1.
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          FilledButton.icon(
-                            onPressed: modelLocked ? null : _downloadAndLoad,
-                            icon: const Icon(Icons.download),
-                            label: Text(
-                              _downloading ? 'Downloading…' : 'Download + load',
+                          Text(
+                            'Auto-detect',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          if (_downloading) ...[
-                            Expanded(
-                              child: LinearProgressIndicator(
-                                value: _downloadProgress / 100.0,
-                              ),
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 10),
+                            child: Icon(Icons.arrow_forward,
+                                size: 14, color: Colors.grey.shade500),
+                          ),
+                          Text(
+                            'English',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w600,
                             ),
-                            const SizedBox(width: 8),
-                            Text('$_downloadProgress%'),
-                          ],
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _modelStatus,
-                        style:
-                            const TextStyle(color: Colors.grey, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                      const SizedBox(height: 10),
 
-              const SizedBox(height: 8),
-
-              // ---- Input row (TextField + RecordButton) ----
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _textController,
-                          enabled: _modelService.isReady && !_generating,
-                          maxLines: 3,
-                          minLines: 1,
-                          decoration: const InputDecoration(
-                            hintText: 'Type or tap mic to speak…',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            isDense: true,
+                      // Full-width multiline text input.
+                      TextField(
+                        controller: _textController,
+                        enabled: _modelService.isReady && !_generating,
+                        maxLines: 5,
+                        minLines: 2,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(
+                          hintText: _modelService.isReady
+                              ? 'Speak or type in any language…'
+                              : 'Load the translation model to begin',
+                          border: const OutlineInputBorder(),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
-                          onSubmitted: (_) => _onSubmitText(),
-                          textInputAction: TextInputAction.done,
+                          isDense: true,
                         ),
+                        onSubmitted: (_) => _onSubmitText(),
+                        textInputAction: TextInputAction.done,
                       ),
-                      const SizedBox(width: 8),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
+                      const SizedBox(height: 10),
+
+                      // Action row: mic (record audio) on left,
+                      // Translate (or Cancel mid-run) on right.
+                      Row(
                         children: [
-                          FilledButton(
-                            onPressed: _modelService.isReady && !_generating
-                                ? _onSubmitText
-                                : null,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(56, 40),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
-                            ),
-                            child: const Icon(Icons.send, size: 18),
-                          ),
-                          const SizedBox(height: 4),
                           RecordButton(
                             audioService: _audioService,
                             onAudioReady: _onAudioReady,
-                            disabled: !_modelService.isReady || _generating,
+                            disabled:
+                                !_modelService.isReady || _generating,
                           ),
+                          const Spacer(),
+                          if (_generating)
+                            FilledButton.icon(
+                              onPressed: _cancelInference,
+                              icon: const Icon(Icons.stop, size: 18),
+                              label: const Text('Cancel'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.error,
+                              ),
+                            )
+                          else
+                            FilledButton.icon(
+                              onPressed: _modelService.isReady
+                                  ? _onSubmitText
+                                  : null,
+                              icon: const Icon(Icons.translate, size: 18),
+                              label: const Text('Translate'),
+                            ),
                         ],
                       ),
                     ],
@@ -507,20 +667,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(height: 8),
 
-              // ---- Source panel ----
-              SourcePanel(
-                text: _lastSubmittedText.isNotEmpty ? _lastSubmittedText : null,
-                audioSummary: _lastAudioSummary,
-              ),
+              // ---- Source panel: only shown after the user has submitted
+              //      something (otherwise it's just an empty card cluttering
+              //      the first-launch view) ----
+              if (_lastSubmittedText.isNotEmpty ||
+                  _lastAudioSummary != null) ...[
+                SourcePanel(
+                  text: _lastSubmittedText.isNotEmpty
+                      ? _lastSubmittedText
+                      : null,
+                  audioSummary: _lastAudioSummary,
+                ),
+                const SizedBox(height: 8),
+              ],
 
-              const SizedBox(height: 8),
-
-              // ---- Thinking panel ----
-              ThinkingPanel(content: _thinking),
-
-              const SizedBox(height: 8),
-
-              // ---- Translation panel ----
+              // ---- Translation panel (the hero output) ----
               TranslationPanel(
                 translationText: _translationBody,
                 reasoningSummary: _generating ? null : _reasoningSummary,
@@ -529,8 +690,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(height: 8),
 
-              // ---- Stats card ----
-              StatsCard(data: _statsData),
+              // ---- Reasoning (formerly "Thinking") — secondary, after the
+              //      translation since it explains how the translation was
+              //      decided ----
+              ThinkingPanel(content: _thinking),
+
+              // ---- Technical stats (only when toggled on in Settings) ----
+              if (_showStats) ...[
+                const SizedBox(height: 8),
+                StatsCard(data: _statsData),
+              ],
 
               const SizedBox(height: 24),
             ],

@@ -64,10 +64,26 @@ class ModelService {
   /// Exposed so callers can reference the default rather than guessing.
   static const int kDefaultMaxTokens = 1536;
 
-  /// Standard token-budget options matching the reference impl's dropdown.
-  /// 1024 / 1536 are the safe band; 1792 / 2048 risk runtime crashes on E4B
-  /// but give more output headroom (especially against a verbose system prompt).
-  static const List<int> kMaxTokensOptions = [512, 1024, 1536, 1792, 2048];
+  /// Standard token-budget options.
+  ///
+  /// Empirical iPhone 16 footprint (phys_footprint):
+  /// - E2B @ 2048: ~1.6 GB total. 3072 / 4096 / 8192 confirmed safe headroom
+  ///   under the 8 GB iPhone RAM budget without the increased-memory entitlement.
+  /// - E4B @ 1536: stable. 1792 / 2048 risk runtime `std::bad_alloc` in
+  ///   `LlmLiteRTMetalExecutor::Create`; >2048 is not recommended on E4B.
+  ///
+  /// The dropdown exposes the union so power users can experiment per model;
+  /// pick a value at or below the model-specific ceiling for production runs.
+  static const List<int> kMaxTokensOptions = [
+    512,
+    1024,
+    1536,
+    1792,
+    2048,
+    3072,
+    4096,
+    8192,
+  ];
 
   // MethodChannel mirroring ios/Runner/AppDelegate.swift.
   static const _memChannel = MethodChannel('aequitas/memory_stats');
