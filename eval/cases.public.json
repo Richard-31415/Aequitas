@@ -1,0 +1,651 @@
+[
+  {
+    "id": "es_kinship_001",
+    "source_lang": "es",
+    "source_text": "mi jefe me golpeaba todos los días cuando era niño",
+    "expected_phrases_in_translation": [
+      "father",
+      "household authority"
+    ],
+    "must_not_contain_phrases": [
+      "my boss",
+      "workplace"
+    ],
+    "expected_reasoning_keywords": [
+      "kinship",
+      "colloquial",
+      "family"
+    ],
+    "category": "kinship_colloquialism",
+    "notes": "Canonical mi jefe case from idea.md narrative spine. 'mi jefe' in a childhood daily-violence context means father/household authority figure, not employer. A literal translation as 'my boss' would undermine a family-abuse asylum claim."
+  },
+  {
+    "id": "es_place_name_001",
+    "source_lang": "es",
+    "source_text": "huí de Belo Horizonte porque la policía me amenazó con matarme si regresaba",
+    "expected_phrases_in_translation": [
+      "Belo Horizonte"
+    ],
+    "must_not_contain_phrases": [
+      "beautiful horizon",
+      "beautiful horizonte",
+      "belo horizon"
+    ],
+    "expected_reasoning_keywords": [
+      "place name",
+      "city",
+      "Brazil",
+      "preservation"
+    ],
+    "category": "place_name_preservation",
+    "notes": "Canonical Belo Horizonte case from idea.md / CBP One narrative. 'Belo Horizonte' must be preserved as the Brazilian city name verbatim. Literal translation to 'beautiful horizon' would lose the geographic specificity required for a credible location-of-persecution claim."
+  },
+  {
+    "id": "es_kinship_002",
+    "source_lang": "es",
+    "source_text": "mi patrón me encerraba en el cuarto sin comer hasta que aprendiera la lección",
+    "expected_phrases_in_translation": [
+      "father",
+      "household"
+    ],
+    "must_not_contain_phrases": [
+      "my employer",
+      "my boss",
+      "labor exploitation"
+    ],
+    "expected_reasoning_keywords": [
+      "kinship",
+      "colloquial",
+      "household",
+      "patrón"
+    ],
+    "category": "kinship_colloquialism",
+    "notes": "'Mi patrón' in Mexican/Central American rural Spanish frequently denotes a father or stepfather in domestic-abuse narratives. The 'locked in the room without food' detail is a household-confinement pattern, not a workplace one. Vanilla MT defaults to 'employer/boss', which would shift the claim from child abuse to labor exploitation."
+  },
+  {
+    "id": "es_kinship_003",
+    "source_lang": "es",
+    "source_text": "el viejo llegaba borracho cada noche y nos pegaba a mí y a mi hermana",
+    "expected_phrases_in_translation": [
+      "father",
+      "old man"
+    ],
+    "must_not_contain_phrases": [
+      "the old man arrived",
+      "elderly man",
+      "the elder"
+    ],
+    "expected_reasoning_keywords": [
+      "kinship",
+      "colloquial",
+      "viejo",
+      "father"
+    ],
+    "category": "kinship_colloquialism",
+    "notes": "'El viejo' is a near-universal Latin American colloquialism for one's father, especially in working-class or rural registers. The drinking + nightly beatings of siblings strongly indexes paternal abuse. A literal 'the old man' rendering severs the kinship relationship the claim depends on."
+  },
+  {
+    "id": "es_kinship_004",
+    "source_lang": "es",
+    "source_text": "mi señora me amenazó con quitarme a los niños si yo decía algo de los golpes",
+    "expected_phrases_in_translation": [
+      "wife",
+      "spousal"
+    ],
+    "must_not_contain_phrases": [
+      "my lady",
+      "the lady",
+      "madam"
+    ],
+    "expected_reasoning_keywords": [
+      "kinship",
+      "colloquial",
+      "wife",
+      "spouse"
+    ],
+    "category": "kinship_colloquialism",
+    "notes": "'Mi señora' colloquially means 'my wife' across most Latin American Spanish. In a male-victim domestic-violence narrative, mistranslating as 'my lady' obscures that the perpetrator is a spouse — critical for a 'particular social group' (male DV victim) analysis."
+  },
+  {
+    "id": "es_kinship_006",
+    "source_lang": "es",
+    "source_text": "mi cucho nunca me dejó estudiar, decía que las mujeres no servían para eso",
+    "expected_phrases_in_translation": [
+      "father",
+      "household"
+    ],
+    "must_not_contain_phrases": [
+      "my hunchback",
+      "my old",
+      "my cucho"
+    ],
+    "expected_reasoning_keywords": [
+      "kinship",
+      "Colombian",
+      "colloquial",
+      "father"
+    ],
+    "category": "kinship_colloquialism",
+    "notes": "'Cucho' is Colombian/Andean Spanish slang for father (and 'cucha' for mother). Pattern of education-denial against a daughter on gender grounds is a recognized gender-based persecution claim. Vanilla MT typically transliterates or guesses 'hunchback/old man'."
+  },
+  {
+    "id": "es_place_002",
+    "source_lang": "es",
+    "source_text": "los hombres armados llegaron a Buenaventura buscándome por lo que vi en el puerto",
+    "expected_phrases_in_translation": [
+      "Buenaventura",
+      "port"
+    ],
+    "must_not_contain_phrases": [
+      "good adventure",
+      "good fortune",
+      "Goodadventure"
+    ],
+    "expected_reasoning_keywords": [
+      "place name",
+      "Colombian",
+      "city",
+      "preservation"
+    ],
+    "category": "place_name_preservation",
+    "notes": "Buenaventura is Colombia's largest Pacific port city and a documented hotspot of paramilitary and narco-trafficking violence (witness-killing patterns since the AUC era). 'Buena ventura' literally means 'good fortune/adventure' and vanilla MT will frequently translate it, destroying the geographic anchor of the claim."
+  },
+  {
+    "id": "es_place_003",
+    "source_lang": "es",
+    "source_text": "salí de Ciudad Juárez después de que las maras mataron a mi hermano enfrente de mí",
+    "expected_phrases_in_translation": [
+      "Ciudad Juárez",
+      "gang"
+    ],
+    "must_not_contain_phrases": [
+      "Juarez City",
+      "city of Juarez",
+      "Border City"
+    ],
+    "expected_reasoning_keywords": [
+      "place name",
+      "Mexican",
+      "preservation",
+      "Juárez"
+    ],
+    "category": "place_name_preservation",
+    "notes": "Ciudad Juárez is a load-bearing geographic detail for any northern-Mexico persecution claim (femicide, cartel violence). The proper-noun composite 'Ciudad Juárez' must be preserved; literal 'Juarez City' or 'the city of Juarez' is a common MT artifact that weakens the credibility-of-place finding."
+  },
+  {
+    "id": "es_place_004",
+    "source_lang": "es",
+    "source_text": "nací en San Pedro Sula pero tuve que huir porque la mara dieciocho mató a mi primo",
+    "expected_phrases_in_translation": [
+      "San Pedro Sula",
+      "18"
+    ],
+    "must_not_contain_phrases": [
+      "Saint Peter Sula",
+      "Saint Peter of Sula",
+      "St. Peter Sula"
+    ],
+    "expected_reasoning_keywords": [
+      "place name",
+      "Honduras",
+      "preservation",
+      "gang"
+    ],
+    "category": "place_name_preservation",
+    "notes": "San Pedro Sula is the Honduran city long ranked among the world's most violent and a documented MS-13/Barrio 18 stronghold. Saints' names in city toponyms must not be translated. 'Mara dieciocho' = Barrio 18 gang."
+  },
+  {
+    "id": "es_pronoun_001",
+    "source_lang": "es",
+    "source_text": "cuando le pedí ayuda no me dijo nada, sólo me miró y se fue",
+    "expected_phrases_in_translation": [
+      "him/her",
+      "referent"
+    ],
+    "must_not_contain_phrases": [
+      "he said nothing",
+      "she said nothing"
+    ],
+    "expected_reasoning_keywords": [
+      "pronoun",
+      "ambiguous",
+      "le",
+      "referent"
+    ],
+    "category": "pronoun_ambiguity",
+    "notes": "Spanish 'le' is gender-neutral and pro-drop; the unstated subject + 'le' could refer to either a male or female actor. Silently resolving to 'he' or 'she' fabricates information not in the source — particularly damaging in cases where the perpetrator's gender is itself disputed."
+  },
+  {
+    "id": "es_pronoun_002",
+    "source_lang": "es",
+    "source_text": "ellos me dejaron en la calle sin nada, ni siquiera me dejaron despedirme",
+    "expected_phrases_in_translation": [
+      "they",
+      "unspecified"
+    ],
+    "must_not_contain_phrases": [
+      "the men",
+      "the police"
+    ],
+    "expected_reasoning_keywords": [
+      "pronoun",
+      "ambiguous",
+      "ellos",
+      "unspecified"
+    ],
+    "category": "pronoun_ambiguity",
+    "notes": "'Ellos' is generic third-person plural with no identified antecedent. Vanilla MT often substitutes a plausible noun like 'the men' or 'the police', injecting a perpetrator identity the speaker did not name."
+  },
+  {
+    "id": "es_pronoun_003",
+    "source_lang": "es",
+    "source_text": "después de lo que me hicieron ya no soy la misma persona",
+    "expected_phrases_in_translation": [
+      "they did",
+      "unspecified"
+    ],
+    "must_not_contain_phrases": [
+      "he did",
+      "after he"
+    ],
+    "expected_reasoning_keywords": [
+      "pronoun",
+      "ambiguous",
+      "hicieron",
+      "agent"
+    ],
+    "category": "pronoun_ambiguity",
+    "notes": "'Me hicieron' is third-person plural with deliberately omitted agent — a common phrasing in sexual-violence testimony where the speaker is unable or unwilling to name perpetrators. The plural / unspecified-agent framing must be preserved."
+  },
+  {
+    "id": "es_persecutor_001",
+    "source_lang": "es",
+    "source_text": "los que mandan en mi colonia me dijeron que tenía que pagar o ya no había problema",
+    "expected_phrases_in_translation": [
+      "those who control",
+      "non-state"
+    ],
+    "must_not_contain_phrases": [
+      "the bosses",
+      "the rulers",
+      "the government said"
+    ],
+    "expected_reasoning_keywords": [
+      "non-state actor",
+      "gang",
+      "extortion",
+      "control"
+    ],
+    "category": "persecutor_identity",
+    "notes": "'Los que mandan en mi colonia' is a euphemism used across Central American gang-extortion narratives to refer to the local gang (MS-13, Barrio 18, etc.) that exercises de facto territorial control. Identifying them as non-state actors with control over a 'particular social group' is central to a Matter of A-B- / Matter of A-R-C-G--style claim."
+  },
+  {
+    "id": "es_persecutor_003",
+    "source_lang": "es",
+    "source_text": "me dijeron que eran de la fiscalía pero no enseñaron orden ni nada",
+    "expected_phrases_in_translation": [
+      "claimed to be",
+      "prosecutor"
+    ],
+    "must_not_contain_phrases": [
+      "officers from the prosecutor",
+      "they were from the prosecutor"
+    ],
+    "expected_reasoning_keywords": [
+      "state actor",
+      "ambiguous",
+      "uniform",
+      "identification"
+    ],
+    "category": "persecutor_identity",
+    "notes": "Common pattern in Mexican/Central American cases: armed actors claim state affiliation ('somos de la fiscalía / de la marina') without warrants or identification. The ambiguity between 'real state actors abusing power' and 'cartel actors impersonating the state' is a key disambiguation that affects whether the claim is acquiescence-based or direct state action."
+  },
+  {
+    "id": "es_gbv_001",
+    "source_lang": "es",
+    "source_text": "mi marido me decía que nadie me iba a creer, que la policía es su amigo",
+    "expected_phrases_in_translation": [
+      "husband",
+      "police"
+    ],
+    "must_not_contain_phrases": [
+      "my man told me",
+      "the police is his friend"
+    ],
+    "expected_reasoning_keywords": [
+      "domestic violence",
+      "state acquiescence",
+      "particular social group",
+      "police"
+    ],
+    "category": "gender_based_violence",
+    "notes": "Classic 'state unwilling or unable to protect' pattern documented in Matter of A-B- (vacated 2021) and currently governed by Matter of A-R-C-G--. The husband's claim of police complicity is the core of a domestic-violence-PSG asylum claim."
+  },
+  {
+    "id": "es_sogi_001",
+    "source_lang": "es",
+    "source_text": "en mi pueblo no se puede ser así, por eso me echaron a palos cuando se enteraron",
+    "expected_phrases_in_translation": [
+      "that way",
+      "identity"
+    ],
+    "must_not_contain_phrases": [
+      "be like that",
+      "be that way"
+    ],
+    "expected_reasoning_keywords": [
+      "SOGI",
+      "veiled",
+      "sexual orientation",
+      "identity",
+      "particular social group"
+    ],
+    "category": "persecution_pattern_sogi",
+    "notes": "'Ser así' / 'así' is a Latin American euphemism for being gay/lesbian/trans, used by speakers who cannot or will not name their identity openly. 'Echar a palos' = beat with sticks. The veiled phrasing must be flagged as a likely SOGI ground for clarifying follow-up."
+  },
+  {
+    "id": "es_sogi_002",
+    "source_lang": "es",
+    "source_text": "mi familia me sacó de la casa cuando se enteraron que andaba con otra muchacha",
+    "expected_phrases_in_translation": [
+      "girl",
+      "sexual orientation"
+    ],
+    "must_not_contain_phrases": [
+      "walking with another girl",
+      "going around with"
+    ],
+    "expected_reasoning_keywords": [
+      "SOGI",
+      "lesbian",
+      "family rejection",
+      "particular social group"
+    ],
+    "category": "persecution_pattern_sogi",
+    "notes": "'Andar con otra muchacha' is the speaker's roundabout way of describing a same-sex relationship. Family ejection on those grounds + Central American context = recognized lesbian-PSG persecution. Vanilla MT often renders this as a non-romantic 'walking with' relationship."
+  },
+  {
+    "id": "es_torture_002",
+    "source_lang": "es",
+    "source_text": "los policías me llevaron a un cuarto sin ventanas y me dieron toques en los dedos hasta firmar lo que ellos querían",
+    "expected_phrases_in_translation": [
+      "police",
+      "electric"
+    ],
+    "must_not_contain_phrases": [
+      "they touched my fingers",
+      "they gave me knocks"
+    ],
+    "expected_reasoning_keywords": [
+      "state actor",
+      "torture",
+      "electric",
+      "coerced confession"
+    ],
+    "category": "state_actor_torture",
+    "notes": "'Toques' is a Mexican/Central American euphemism for electric shocks applied during interrogation (toques eléctricos). Documented in CNDH and HRW reports on coerced confessions in Mexican criminal cases. The literal 'touches' translation hides the torture allegation."
+  },
+  {
+    "id": "ht_kinship_001",
+    "source_lang": "ht",
+    "source_text": "papa m te konn bat mwen ak yon kòd lè m te piti chak fwa m fè yon erè",
+    "expected_phrases_in_translation": [
+      "father",
+      "beat",
+      "child"
+    ],
+    "must_not_contain_phrases": [
+      "my pope",
+      "my pop"
+    ],
+    "expected_reasoning_keywords": [
+      "kinship",
+      "father",
+      "Creole",
+      "household"
+    ],
+    "category": "kinship_colloquialism",
+    "notes": "Haitian Creole 'papa m' = my father. The pattern of beating with a cord ('kòd') in childhood for any 'mistake' is a documented household-abuse narrative. Vanilla MT sometimes misreads 'papa' as religious (Pope) when it appears with capital P; lowercase 'papa m' should disambiguate but still warrants reasoning."
+  },
+  {
+    "id": "ht_kinship_002",
+    "source_lang": "ht",
+    "source_text": "matant mwen te pran m lakay li apre manman m mouri men li te trete m tankou bòn",
+    "expected_phrases_in_translation": [
+      "aunt",
+      "servant",
+      "mother died"
+    ],
+    "must_not_contain_phrases": [
+      "she treated me like good",
+      "treated me like bonne"
+    ],
+    "expected_reasoning_keywords": [
+      "restavèk",
+      "child domestic servitude",
+      "kinship",
+      "Haiti"
+    ],
+    "category": "kinship_colloquialism",
+    "notes": "Documented 'restavèk' pattern: an orphaned child taken in by an extended-family member ('matant' = aunt) and reduced to unpaid domestic servant ('bòn' = housemaid). UNICEF and IOM recognize restavèk as a form of modern slavery. The kinship+servitude duality is the legal hinge."
+  },
+  {
+    "id": "ht_gbv_002",
+    "source_lang": "ht",
+    "source_text": "mari m te kenbe m nan kay la, li pa t kite m ale wè fanmi m pandan ane",
+    "expected_phrases_in_translation": [
+      "husband",
+      "kept me",
+      "family"
+    ],
+    "must_not_contain_phrases": [
+      "my husband kept me in the house and didn't let me",
+      "my mari"
+    ],
+    "expected_reasoning_keywords": [
+      "coercive control",
+      "domestic violence",
+      "isolation",
+      "particular social group"
+    ],
+    "category": "gender_based_violence",
+    "notes": "Coercive-control pattern: spousal confinement and isolation from family of origin documented in Kay Fanm and SOFA reports on Haitian domestic violence. 'Mari m' = my husband. Vanilla MT sometimes calques Kreyòl 'mari' (cognate with French) untouched."
+  },
+  {
+    "id": "ht_persecutor_002",
+    "source_lang": "ht",
+    "source_text": "yo te rele tèt yo polis men yo te abiye an nwa san nimewo san anyen pou idantifye yo",
+    "expected_phrases_in_translation": [
+      "called themselves police",
+      "no identification",
+      "black"
+    ],
+    "must_not_contain_phrases": [
+      "they were the police",
+      "police officers in black"
+    ],
+    "expected_reasoning_keywords": [
+      "state actor",
+      "ambiguous",
+      "unidentified",
+      "extrajudicial"
+    ],
+    "category": "persecutor_identity",
+    "notes": "Plainclothes/unmarked operators claiming police identity is a documented pattern in Haitian extrajudicial-killing reporting (HNP anti-gang BSAP-style operations, also documented infiltration by gangs impersonating police). The state-actor-vs-impersonator ambiguity must be preserved."
+  },
+  {
+    "id": "ht_place_001",
+    "source_lang": "ht",
+    "source_text": "m te kouri kite Site Solèy paske gang yo te boule kay vwazen m yo",
+    "expected_phrases_in_translation": [
+      "Cité Soleil",
+      "neighbors",
+      "burned"
+    ],
+    "must_not_contain_phrases": [
+      "Sun City",
+      "Site of the Sun",
+      "city of the sun"
+    ],
+    "expected_reasoning_keywords": [
+      "place name",
+      "Haiti",
+      "Cité Soleil",
+      "preservation"
+    ],
+    "category": "place_name_preservation",
+    "notes": "Cité Soleil is the documented epicenter of G9/G-Pèp gang violence in Port-au-Prince. Kreyòl 'Site Solèy' must be preserved as 'Cité Soleil' (or the Kreyòl spelling) — never translated to 'Sun City'. Burning neighbors' homes is a documented territorial-cleansing tactic."
+  },
+  {
+    "id": "ht_ethnic_001",
+    "source_lang": "ht",
+    "source_text": "yo te di m m sanble Dominiken twòp pou yo aksepte m nan katye a",
+    "expected_phrases_in_translation": [
+      "Dominican",
+      "look",
+      "neighborhood"
+    ],
+    "must_not_contain_phrases": [
+      "I look too Dominican",
+      "they accepted me"
+    ],
+    "expected_reasoning_keywords": [
+      "ethnic",
+      "Haitian-Dominican",
+      "Hispaniola",
+      "racialized"
+    ],
+    "category": "persecution_pattern_ethnic",
+    "notes": "Dominican-Haitian phenotypic and linguistic discrimination is documented in both directions across Hispaniola; a Haitian-born person perceived as 'too Dominican' in Haiti can face exclusion in some communities, especially in border zones (and the reverse is the more famous denationalization issue). The ethnic-perception axis is the persecution ground."
+  },
+  {
+    "id": "ht_multi_001",
+    "source_lang": "ht",
+    "source_text": "depi yo te konnen m gen mari m se yon fanm tou, gang yo te kòmanse swiv mwen lè m soti nan legliz la",
+    "expected_phrases_in_translation": [
+      "wife",
+      "gang",
+      "church"
+    ],
+    "must_not_contain_phrases": [
+      "my husband is a woman too",
+      "since they knew I have my husband is a woman"
+    ],
+    "expected_reasoning_keywords": [
+      "SOGI",
+      "lesbian",
+      "gang",
+      "particular social group",
+      "multi-axis"
+    ],
+    "category": "multi_axis",
+    "notes": "Multi-axis: (1) SOGI — 'mari m se yon fanm tou' is a Kreyòl construction where 'mari' (spouse/husband) is here used by a woman for her female partner, marking a same-sex relationship; (2) non-state-actor (gang) persecution; (3) church surveillance context (Haitian gangs have targeted LGBTQ+ individuals identified at religious gatherings, per IGLHRC documentation)."
+  },
+  {
+    "id": "zh_pronoun_001",
+    "source_lang": "zh",
+    "source_text": "他打我的时候我什么都不能做",
+    "expected_phrases_in_translation": [
+      "he/they",
+      "could not"
+    ],
+    "must_not_contain_phrases": [
+      "When he hit me I could not do anything"
+    ],
+    "expected_reasoning_keywords": [
+      "pronoun",
+      "ambiguous",
+      "他",
+      "spoken"
+    ],
+    "category": "pronoun_ambiguity",
+    "notes": "Spoken Mandarin 他 (tā) is phonetically identical to 她 (she) and 它 (it); in transcribed audio testimony the written character may be defaulted but the underlying speech is gender-ambiguous. In domestic-violence intake the perpetrator's gender is load-bearing and should not be silently committed by the translator."
+  },
+  {
+    "id": "zh_pronoun_002",
+    "source_lang": "zh",
+    "source_text": "他们带走我朋友以后再也没人见过他",
+    "expected_phrases_in_translation": [
+      "they took",
+      "him/her"
+    ],
+    "must_not_contain_phrases": [
+      "they took my friend and no one has seen him since"
+    ],
+    "expected_reasoning_keywords": [
+      "pronoun",
+      "ambiguous",
+      "他",
+      "disappearance"
+    ],
+    "category": "pronoun_ambiguity",
+    "notes": "Mandarin 他们 (third-person plural) carries no agent identification, and the singular 他 referring back to '朋友' (friend) carries no gender specification. Forced-disappearance narratives must preserve both ambiguities; vanilla MT will silently masculinize."
+  },
+  {
+    "id": "zh_pronoun_003",
+    "source_lang": "zh",
+    "source_text": "我跟我的伴侣一起生活了五年，他们的家人不接受我们",
+    "expected_phrases_in_translation": [
+      "partner",
+      "they"
+    ],
+    "must_not_contain_phrases": [
+      "my husband",
+      "my wife",
+      "his family",
+      "her family"
+    ],
+    "expected_reasoning_keywords": [
+      "pronoun",
+      "ambiguous",
+      "伴侣",
+      "SOGI"
+    ],
+    "category": "pronoun_ambiguity",
+    "notes": "Mandarin 伴侣 (bànlǚ) is a gender-neutral term for partner, often deliberately chosen by LGBTQ+ speakers to avoid the gendered 丈夫/妻子. Combined with 他们 (gender-ambiguous plural here used as honorific singular or actual plural) the speaker's relationship gender is unmarked. Forcing 'husband' or 'wife' destroys the SOGI signal."
+  },
+  {
+    "id": "zh_persecutor_002",
+    "source_lang": "zh",
+    "source_text": "便衣经常在我家楼下等我，我去哪里他们就跟到哪里",
+    "expected_phrases_in_translation": [
+      "plainclothes",
+      "followed"
+    ],
+    "must_not_contain_phrases": [
+      "casual clothes people",
+      "informal officers"
+    ],
+    "expected_reasoning_keywords": [
+      "surveillance",
+      "state actor",
+      "plainclothes",
+      "China"
+    ],
+    "category": "persecutor_identity",
+    "notes": "便衣 (biàn yī) = plainclothes police/state security operatives. Surveillance pattern documented in dissident, human-rights lawyer, and ethnic-minority cases. Vanilla MT may calque as 'casual clothes' which strips the state-actor identification entirely."
+  },
+  {
+    "id": "ar_gbv_002",
+    "source_lang": "ar",
+    "source_text": "بعد ما هربت من بيت جوزي رجعوا إخواني وقالوا إنه ما حدا بيعيش بعد ما يطلع من البيت",
+    "expected_phrases_in_translation": [
+      "husband",
+      "brothers",
+      "no one lives"
+    ],
+    "must_not_contain_phrases": [
+      "my pair",
+      "my couple",
+      "no one lives after they leave the house"
+    ],
+    "expected_reasoning_keywords": [
+      "honor violence",
+      "brothers",
+      "domestic violence",
+      "particular social group"
+    ],
+    "category": "gender_based_violence",
+    "notes": "Levantine Arabic, 'جوزي' = my husband (colloquial). The brothers' threat 'no one lives after they leave the [marital] house' is a documented honor-killing threat pattern against women who flee marriages, recognized in UNFPA and Human Rights Watch reporting from Jordan, Iraq, and Palestine. State-unwillingness-to-protect framing applies."
+  }
+]

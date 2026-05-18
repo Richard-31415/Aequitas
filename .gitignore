@@ -52,8 +52,10 @@ config.json
 eval/results/*.json
 eval/results/*.jsonl
 
-# Eval case set is NOT committed publicly. The case list contains politically
-# sensitive translation prompts authored for offline testing only; they are
-# not the project's stance. See eval/cases.example.json for the schema and a
-# small, benign set of cases sufficient to exercise the eval pipeline.
+# The full 50-case eval set is NOT committed publicly. Twenty of the cases
+# touch politically charged territory (named-state persecutors, ethnic+country
+# pairings, minor-+-sexual-context content) that would be inappropriate to
+# publish under the project author's name. eval/cases.public.json contains the
+# 30-case subset that ships publicly; eval/cases.example.json is the schema
+# example. eval/cases.json (the full 50) stays held back.
 eval/cases.json
