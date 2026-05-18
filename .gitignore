@@ -46,3 +46,8 @@ app.*.map.json
 
 # HuggingFace token (DO NOT COMMIT)
 config.json
+
+# The eval framework lives on the `eval` branch, not main. If you've
+# switched between branches the eval/ directory may be left in the
+# working tree — ignore it on main so it never accidentally lands here.
+eval/
